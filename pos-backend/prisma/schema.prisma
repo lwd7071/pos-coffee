@@ -199,6 +199,7 @@ model Payment {
   createdAt       DateTime?           @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt       DateTime?           @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   order           Order               @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_payments_order")
+  transactions    PaymentTransaction[]
 
   @@map("payments")
 }
@@ -353,4 +354,31 @@ enum transaction_type_enum {
 enum user_status {
   ACTIVE
   INACTIVE
+}
+
+model PaymentTransaction {
+  id              Int      @id @default(autoincrement())
+  paymentId       Int?     @map("payment_id")
+  momoOrderId     String   @unique @map("momo_order_id")
+  requestId       String   @unique @map("request_id")
+  transId         String?  @unique @map("trans_id")
+  amount          Decimal  @db.Decimal(10, 2)
+  payType         String?  @map("pay_type")
+  requestType     String   @map("request_type")
+  direction       String   @map("direction")
+  endpoint        String?  @map("endpoint")
+  resultCode      Int?     @map("result_code")
+  message         String?
+  signature       String?
+  signatureValid  Boolean? @map("signature_valid")
+  errorMessage    String?  @map("error_message")
+  rawPayload      Json?    @map("raw_payload")
+  processedAt     DateTime? @map("processed_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  payment         Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([momoOrderId])
+  @@index([transId])
+  @@map("payment_transactions")
 }
