@@ -252,6 +252,7 @@ model Payment {
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
   order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  transactions    PaymentTransaction[]
 
   @@map("payments")
 }
@@ -348,4 +349,30 @@ model StockAdjustment {
   user         User?      @relation(fields: [adjustedBy], references: [id], onDelete: SetNull)
 
   @@map("stock_adjustments")
+}
+model PaymentTransaction {
+  id              Int      @id @default(autoincrement())
+  paymentId       Int?     @map("payment_id")
+  momoOrderId     String   @unique @map("momo_order_id")
+  requestId       String   @unique @map("request_id")
+  transId         String?  @unique @map("trans_id")
+  amount          Decimal  @db.Decimal(10, 2)
+  payType         String?  @map("pay_type")
+  requestType     String   @map("request_type")
+  direction       String   @map("direction")
+  endpoint        String?  @map("endpoint")
+  resultCode      Int?     @map("result_code")
+  message         String?
+  signature       String?
+  signatureValid  Boolean? @map("signature_valid")
+  errorMessage    String?  @map("error_message")
+  rawPayload      Json?    @map("raw_payload") 
+  processedAt     DateTime? @map("processed_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  
+  payment         Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([momoOrderId])
+  @@index([transId])
+  @@map("payment_transactions")
 }
