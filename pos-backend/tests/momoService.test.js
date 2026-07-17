@@ -44,4 +44,45 @@ describe('momoService', () => {
       );
     });
   });
+
+  describe('processQuickPay', () => {
+    it('should create QuickPay transaction and complete payment if success', async () => {
+      const order = { orderCode: 'ORD-124' };
+      const payment = { id: 2, amount: 60000 };
+      const paymentCode = '1234567890'; // Scanned from MoMo app
+
+      // Mock fetch to simulate successful quick pay
+      global.fetch = vi.fn().mockResolvedValue({
+        json: () => Promise.resolve({ resultCode: 0, message: 'Success' })
+      });
+
+      // Mock completeMoMoPayment
+      const paymentService = await import('../src/services/paymentService.js');
+      vi.spyOn(paymentService, 'completeMoMoPayment').mockResolvedValue();
+
+      await momoService.processQuickPay(order, payment, paymentCode);
+
+      expect(global.fetch).toHaveBeenCalled();
+      expect(prisma.paymentTransaction.create).toHaveBeenCalled();
+      expect(paymentService.completeMoMoPayment).toHaveBeenCalled();
+    });
+    
+    it('should not complete payment if QuickPay fails', async () => {
+      const order = { orderCode: 'ORD-125' };
+      const payment = { id: 3, amount: 70000 };
+      const paymentCode = '1234567890';
+
+      global.fetch = vi.fn().mockResolvedValue({
+        json: () => Promise.resolve({ resultCode: 1006, message: 'Insufficient funds' })
+      });
+
+      const paymentService = await import('../src/services/paymentService.js');
+      vi.spyOn(paymentService, 'completeMoMoPayment').mockResolvedValue();
+
+      await expect(momoService.processQuickPay(order, payment, paymentCode))
+        .rejects.toThrow('Insufficient funds');
+      
+      expect(paymentService.completeMoMoPayment).not.toHaveBeenCalled();
+    });
+  });
 });

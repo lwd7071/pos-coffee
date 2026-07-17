@@ -55,3 +55,30 @@ export const ipnCallback = async (req, res, next) => {
     return res.status(400).json({ message: 'Error processing IPN' });
   }
 };
+
+export const quickPay = async (req, res, next) => {
+  try {
+    const { orderId, paymentCode } = req.body;
+
+    const order = await prisma.order.findUnique({
+      where: { id: parseInt(orderId) }
+    });
+
+    if (!order) return sendError(res, 'Order not found', 404);
+    if (order.status !== 'PENDING') return sendError(res, 'Order is not in PENDING state', 400);
+
+    const payment = await prisma.payment.create({
+      data: {
+        orderId: order.id,
+        method: 'MOMO',
+        amount: order.total,
+        status: 'PENDING'
+      }
+    });
+
+    const result = await momoService.processQuickPay(order, payment, paymentCode);
+    return sendSuccess(res, 'QuickPay processed successfully', result);
+  } catch (error) {
+    next(error);
+  }
+};
