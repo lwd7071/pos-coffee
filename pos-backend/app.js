@@ -7,12 +7,18 @@ import morgan from 'morgan';
 import { initSocket } from './src/config/socket.js';
 import { notFoundHandler, errorHandler } from './src/middlewares/errorMiddleware.js';
 
+import { seedRoles } from './src/config/seed.js';
+import apiRouter from './src/routes/index.js';
+
 dotenv.config();
 const app = express();
 const server = http.createServer(app);
 
 // Khởi tạo Socket.IO
 initSocket(server);
+
+// Gọi seed khởi tạo các role
+seedRoles();
 
 // Middleware
 app.use(helmet());
@@ -26,7 +32,8 @@ app.get('/', (req, res) => {
     res.json({ success: true, message: 'POS API is running 🚀' });
 });
 
-// TODO: Routes sẽ được thêm ở Phase 2+
+// Đăng ký API Routes
+app.use('/api/v1', apiRouter);
 
 // Xử lý 404 - đặt sau tất cả routes
 app.use(notFoundHandler);

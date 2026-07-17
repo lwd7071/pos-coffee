@@ -1,74 +1,17 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
-generator client {
-  provider = "prisma-client-js"
-}
-
-enum UserStatus {
-  ACTIVE
-  INACTIVE
-}
-
-enum ProductStatus {
-  ACTIVE
-  OUT_OF_STOCK
-  DISCONTINUED
-}
-
-enum CouponDiscountType {
-  PERCENTAGE
-  FIXED
-}
-
-enum OrderType {
-  IN_STORE
-  ONLINE
-}
-
-enum OrderStatus {
-  PENDING
-  PROCESSING
-  COMPLETED
-  CANCELLED
-}
-
-enum PaymentMethod {
-  CASH
-  MOMO
-  VNPAY
-  BANKING
-}
-
-enum PaymentStatus {
-  PENDING
-  COMPLETED
-  FAILED
-}
-
-enum TransactionType {
-  INCOME
-  EXPENSE
-}
-
-enum TransactionRefType {
-  ORDER
-  EXPENSE
-  MANUAL
-}
-
-enum TableStatus {
-  AVAILABLE
-  OCCUPIED
-}
-
 model Role {
   id          Int        @id @default(autoincrement())
-  name        String     @unique
-  description String?
+  name        String     @unique @db.VarChar(50)
+  description String?    @db.VarChar(255)
   users       UserRole[]
 
   @@map("roles")
@@ -76,61 +19,62 @@ model Role {
 
 model User {
   id                 Int                  @id @default(autoincrement())
-  name               String
-  email              String               @unique
-  passwordHash       String               @map("password_hash")
-  phone              String?
-  status             UserStatus           @default(ACTIVE)
-  deletedAt          DateTime?            @map("deleted_at")
-  createdAt          DateTime             @default(now()) @map("created_at")
-  updatedAt          DateTime             @updatedAt @map("updated_at")
-  roles              UserRole[]
+  name               String               @db.VarChar(100)
+  email              String               @unique @db.VarChar(100)
+  passwordHash       String               @map("password_hash") @db.VarChar(255)
+  phone              String?              @db.VarChar(20)
+  status             user_status          @default(ACTIVE)
+  deletedAt          DateTime?            @map("deleted_at") @db.Timestamp(6)
+  createdAt          DateTime?            @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   addresses          Address[]
-  ordersAsCustomer   Order[]              @relation("CustomerOrders")
-  ordersAsStaff      Order[]              @relation("StaffOrders")
+  cashTransactions   CashTransaction[]
   couponUsages       CouponUsage[]
   orderStatusHistory OrderStatusHistory[] @relation("UpdatedByUser")
-  cashTransactions   CashTransaction[]
-  stockImports       StockImport[]
+  ordersAsCustomer   Order[]              @relation("CustomerOrders")
+  ordersAsStaff      Order[]              @relation("StaffOrders")
   stockAdjustments   StockAdjustment[]
+  stockImports       StockImport[]
+  roles              UserRole[]
 
+  @@index([email], map: "idx_users_email")
   @@map("users")
 }
 
 model UserRole {
   userId Int  @map("user_id")
   roleId Int  @map("role_id")
-  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_roles_role")
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_roles_user")
 
   @@id([userId, roleId])
   @@map("user_roles")
 }
 
 model Address {
-  id            Int      @id @default(autoincrement())
-  userId        Int      @map("user_id")
-  receiverName  String   @map("receiver_name")
-  receiverPhone String   @map("receiver_phone")
-  province      String
-  district      String
-  ward          String
-  addressDetail String   @map("address_detail")
-  isDefault     Boolean  @default(false) @map("is_default")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            Int       @id @default(autoincrement())
+  userId        Int       @map("user_id")
+  receiverName  String    @map("receiver_name") @db.VarChar(100)
+  receiverPhone String    @map("receiver_phone") @db.VarChar(20)
+  province      String    @db.VarChar(100)
+  district      String    @db.VarChar(100)
+  ward          String    @db.VarChar(100)
+  addressDetail String    @map("address_detail") @db.VarChar(255)
+  isDefault     Boolean   @default(false) @map("is_default")
+  createdAt     DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_addresses_user")
   orders        Order[]
 
   @@map("addresses")
 }
 
 model Table {
-  id        Int         @id @default(autoincrement())
-  tableName String      @unique @map("table_name")
-  status    TableStatus @default(AVAILABLE)
-  createdAt DateTime    @default(now()) @map("created_at")
-  updatedAt DateTime    @updatedAt @map("updated_at")
+  id        Int               @id @default(autoincrement())
+  tableName String            @unique @map("table_name") @db.VarChar(50)
+  status    table_status_enum @default(AVAILABLE)
+  createdAt DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   orders    Order[]
 
   @@map("tables")
@@ -138,11 +82,11 @@ model Table {
 
 model Category {
   id          Int       @id @default(autoincrement())
-  name        String    @unique
+  name        String    @unique @db.VarChar(100)
   description String?
-  deletedAt   DateTime? @map("deleted_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamp(6)
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   products    Product[]
 
   @@map("categories")
@@ -151,60 +95,61 @@ model Category {
 model Product {
   id                 Int                 @id @default(autoincrement())
   categoryId         Int                 @map("category_id")
-  name               String
+  name               String              @db.VarChar(150)
   description        String?
   price              Decimal             @db.Decimal(10, 2)
-  status             ProductStatus       @default(ACTIVE)
-  imageUrl           String?             @map("image_url")
-  deletedAt          DateTime?           @map("deleted_at")
-  createdAt          DateTime            @default(now()) @map("created_at")
-  updatedAt          DateTime            @updatedAt @map("updated_at")
-  category           Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  status             product_status      @default(ACTIVE)
+  imageUrl           String?             @map("image_url") @db.VarChar(255)
+  deletedAt          DateTime?           @map("deleted_at") @db.Timestamp(6)
+  createdAt          DateTime?           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime?           @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   orderItems         OrderItem[]
   productIngredients ProductIngredient[]
+  category           Category            @relation(fields: [categoryId], references: [id], onUpdate: NoAction, map: "fk_products_category")
 
+  @@index([name], map: "idx_products_name")
   @@map("products")
 }
 
 model Coupon {
-  id            Int                @id @default(autoincrement())
-  code          String             @unique
-  discountType  CouponDiscountType @map("discount_type")
-  discountValue Decimal            @map("discount_value") @db.Decimal(10, 2)
-  minOrderValue Decimal            @default(0.00) @map("min_order_value") @db.Decimal(10, 2)
-  maxDiscount   Decimal?           @map("max_discount") @db.Decimal(10, 2)
-  usageLimit    Int                @default(0) @map("usage_limit")
-  usedCount     Int                @default(0) @map("used_count")
-  startDate     DateTime           @map("start_date")
-  endDate       DateTime           @map("end_date")
-  active        Boolean            @default(true)
-  createdAt     DateTime           @default(now()) @map("created_at")
-  updatedAt     DateTime           @updatedAt @map("updated_at")
-  orders        Order[]
+  id            Int                  @id @default(autoincrement())
+  code          String               @unique @db.VarChar(50)
+  discountType  coupon_discount_type @map("discount_type")
+  discountValue Decimal              @map("discount_value") @db.Decimal(10, 2)
+  minOrderValue Decimal              @default(0.00) @map("min_order_value") @db.Decimal(10, 2)
+  maxDiscount   Decimal?             @map("max_discount") @db.Decimal(10, 2)
+  usageLimit    Int                  @default(0) @map("usage_limit")
+  usedCount     Int                  @default(0) @map("used_count")
+  startDate     DateTime             @map("start_date") @db.Timestamp(6)
+  endDate       DateTime             @map("end_date") @db.Timestamp(6)
+  active        Boolean              @default(true)
+  createdAt     DateTime?            @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   couponUsages  CouponUsage[]
+  orders        Order[]
 
   @@map("coupons")
 }
 
 model CouponUsage {
-  id       Int      @id @default(autoincrement())
-  couponId Int      @map("coupon_id")
-  userId   Int      @map("user_id")
-  orderId  Int      @map("order_id")
-  usedAt   DateTime @default(now()) @map("used_at")
-  coupon   Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id       Int       @id @default(autoincrement())
+  couponId Int       @map("coupon_id")
+  userId   Int       @map("user_id")
+  orderId  Int       @map("order_id")
+  usedAt   DateTime? @default(now()) @map("used_at") @db.Timestamp(6)
+  coupon   Coupon    @relation(fields: [couponId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_coupon_usages_coupon")
+  order    Order     @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_coupon_usages_order")
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_coupon_usages_user")
 
   @@map("coupon_usages")
 }
 
 model Order {
   id                 Int                  @id @default(autoincrement())
-  orderCode          String               @unique @map("order_code")
+  orderCode          String               @unique @map("order_code") @db.VarChar(50)
   customerId         Int?                 @map("customer_id")
-  orderType          OrderType            @map("order_type")
-  status             OrderStatus          @default(PENDING)
+  orderType          order_type_enum      @map("order_type")
+  status             order_status_enum    @default(PENDING)
   subtotal           Decimal              @db.Decimal(10, 2)
   discountAmount     Decimal              @default(0.00) @map("discount_amount") @db.Decimal(10, 2)
   total              Decimal              @db.Decimal(10, 2)
@@ -212,19 +157,21 @@ model Order {
   staffId            Int?                 @map("staff_id")
   tableId            Int?                 @map("table_id")
   addressId          Int?                 @map("address_id")
-  createdAt          DateTime             @default(now()) @map("created_at")
-  updatedAt          DateTime             @updatedAt @map("updated_at")
-  customer           User?                @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: SetNull)
-  coupon             Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
-  staff              User?                @relation("StaffOrders", fields: [staffId], references: [id], onDelete: SetNull)
-  table              Table?               @relation(fields: [tableId], references: [id], onDelete: SetNull)
-  address            Address?             @relation(fields: [addressId], references: [id], onDelete: SetNull)
-  orderItems         OrderItem[]
-  payments           Payment[]
-  orderStatusHistory OrderStatusHistory[]
+  createdAt          DateTime?            @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   cashTransactions   CashTransaction[]
   couponUsages       CouponUsage[]
+  orderItems         OrderItem[]
+  orderStatusHistory OrderStatusHistory[]
+  address            Address?             @relation(fields: [addressId], references: [id], onUpdate: NoAction, map: "fk_orders_address")
+  coupon             Coupon?              @relation(fields: [couponId], references: [id], onUpdate: NoAction, map: "fk_orders_coupon")
+  customer           User?                @relation("CustomerOrders", fields: [customerId], references: [id], onUpdate: NoAction, map: "fk_orders_customer")
+  staff              User?                @relation("StaffOrders", fields: [staffId], references: [id], onUpdate: NoAction, map: "fk_orders_staff")
+  table              Table?               @relation(fields: [tableId], references: [id], onUpdate: NoAction, map: "fk_orders_table")
+  payments           Payment[]
 
+  @@index([createdAt], map: "idx_orders_created_at")
+  @@index([orderCode], map: "idx_orders_order_code")
   @@map("orders")
 }
 
@@ -235,78 +182,79 @@ model OrderItem {
   quantity  Int
   unitPrice Decimal @map("unit_price") @db.Decimal(10, 2)
   notes     String?
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_order_items_order")
+  product   Product @relation(fields: [productId], references: [id], onUpdate: NoAction, map: "fk_order_items_product")
 
   @@map("order_items")
 }
 
 model Payment {
-  id              Int           @id @default(autoincrement())
-  orderId         Int           @map("order_id")
-  method          PaymentMethod
-  amount          Decimal       @db.Decimal(10, 2)
-  status          PaymentStatus @default(PENDING)
-  transactionCode String?       @map("transaction_code")
-  paidAt          DateTime?     @map("paid_at")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
-  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id              Int                 @id @default(autoincrement())
+  orderId         Int                 @map("order_id")
+  method          payment_method_enum
+  amount          Decimal             @db.Decimal(10, 2)
+  status          payment_status_enum @default(PENDING)
+  transactionCode String?             @map("transaction_code") @db.VarChar(100)
+  paidAt          DateTime?           @map("paid_at") @db.Timestamp(6)
+  createdAt       DateTime?           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime?           @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  order           Order               @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_payments_order")
 
   @@map("payments")
 }
 
 model OrderStatusHistory {
-  id        Int          @id @default(autoincrement())
-  orderId   Int          @map("order_id")
-  oldStatus OrderStatus? @map("old_status")
-  newStatus OrderStatus  @map("new_status")
-  updatedBy Int?         @map("updated_by")
-  createdAt DateTime     @default(now()) @map("created_at")
-  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user      User?        @relation("UpdatedByUser", fields: [updatedBy], references: [id], onDelete: SetNull)
+  id        Int                @id @default(autoincrement())
+  orderId   Int                @map("order_id")
+  oldStatus order_status_enum? @map("old_status")
+  newStatus order_status_enum  @map("new_status")
+  updatedBy Int?               @map("updated_by")
+  createdAt DateTime?          @default(now()) @map("created_at") @db.Timestamp(6)
+  order     Order              @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_order_history_order")
+  user      User?              @relation("UpdatedByUser", fields: [updatedBy], references: [id], onUpdate: NoAction, map: "fk_order_history_user")
 
   @@map("order_status_history")
 }
 
 model ExpenseCategory {
   id               Int               @id @default(autoincrement())
-  name             String            @unique
-  description      String?
+  name             String            @unique @db.VarChar(100)
+  description      String?           @db.VarChar(255)
   cashTransactions CashTransaction[]
 
   @@map("expense_categories")
 }
 
 model CashTransaction {
-  id                Int                @id @default(autoincrement())
-  type              TransactionType
-  referenceType     TransactionRefType @map("reference_type")
-  paymentMethod     PaymentMethod      @map("payment_method")
-  amount            Decimal            @db.Decimal(10, 2)
+  id                Int                       @id @default(autoincrement())
+  type              transaction_type_enum
+  referenceType     transaction_ref_type_enum @map("reference_type")
+  paymentMethod     payment_method_enum       @map("payment_method")
+  amount            Decimal                   @db.Decimal(10, 2)
   description       String?
-  expenseCategoryId Int?               @map("expense_category_id")
-  orderId           Int?               @map("order_id")
-  createdBy         Int?               @map("created_by")
-  createdAt         DateTime           @default(now()) @map("created_at")
-  expenseCategory   ExpenseCategory?   @relation(fields: [expenseCategoryId], references: [id], onDelete: SetNull)
-  order             Order?             @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  user              User?              @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  expenseCategoryId Int?                      @map("expense_category_id")
+  orderId           Int?                      @map("order_id")
+  createdBy         Int?                      @map("created_by")
+  createdAt         DateTime?                 @default(now()) @map("created_at") @db.Timestamp(6)
+  expenseCategory   ExpenseCategory?          @relation(fields: [expenseCategoryId], references: [id], onUpdate: NoAction, map: "fk_cash_transactions_expense_cat")
+  order             Order?                    @relation(fields: [orderId], references: [id], onUpdate: NoAction, map: "fk_cash_transactions_order")
+  user              User?                     @relation(fields: [createdBy], references: [id], onUpdate: NoAction, map: "fk_cash_transactions_user")
 
+  @@index([createdAt], map: "idx_cash_transactions_created_at")
   @@map("cash_transactions")
 }
 
 model Ingredient {
   id                 Int                 @id @default(autoincrement())
-  name               String
-  unit               String
+  name               String              @db.VarChar(100)
+  unit               String              @db.VarChar(20)
   currentStock       Decimal             @default(0.000) @map("current_stock") @db.Decimal(10, 3)
   minStock           Decimal             @default(0.000) @map("min_stock") @db.Decimal(10, 3)
   costPerUnit        Decimal?            @map("cost_per_unit") @db.Decimal(10, 2)
-  deletedAt          DateTime?           @map("deleted_at")
+  deletedAt          DateTime?           @map("deleted_at") @db.Timestamp(6)
   productIngredients ProductIngredient[]
-  stockImports       StockImport[]
   stockAdjustments   StockAdjustment[]
+  stockImports       StockImport[]
 
   @@map("ingredients")
 }
@@ -315,8 +263,8 @@ model ProductIngredient {
   productId    Int        @map("product_id")
   ingredientId Int        @map("ingredient_id")
   quantityUsed Decimal    @map("quantity_used") @db.Decimal(10, 3)
-  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
-  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_recipe_ingredient")
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_recipe_product")
 
   @@id([productId, ingredientId])
   @@map("product_ingredients")
@@ -328,11 +276,11 @@ model StockImport {
   quantity     Decimal    @db.Decimal(10, 3)
   costPerUnit  Decimal    @map("cost_per_unit") @db.Decimal(10, 2)
   totalCost    Decimal    @map("total_cost") @db.Decimal(10, 2)
-  supplier     String?
+  supplier     String?    @db.VarChar(150)
   importedBy   Int?       @map("imported_by")
-  importedAt   DateTime   @default(now()) @map("imported_at")
-  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
-  user         User?      @relation(fields: [importedBy], references: [id], onDelete: SetNull)
+  importedAt   DateTime?  @default(now()) @map("imported_at") @db.Timestamp(6)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_imports_ingredient")
+  user         User?      @relation(fields: [importedBy], references: [id], onUpdate: NoAction, map: "fk_imports_user")
 
   @@map("stock_imports")
 }
@@ -341,11 +289,68 @@ model StockAdjustment {
   id           Int        @id @default(autoincrement())
   ingredientId Int        @map("ingredient_id")
   delta        Decimal    @db.Decimal(10, 3)
-  reason       String?
+  reason       String?    @db.VarChar(255)
   adjustedBy   Int?       @map("adjusted_by")
-  createdAt    DateTime   @default(now()) @map("created_at")
-  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
-  user         User?      @relation(fields: [adjustedBy], references: [id], onDelete: SetNull)
+  createdAt    DateTime?  @default(now()) @map("created_at") @db.Timestamp(6)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_adjustments_ingredient")
+  user         User?      @relation(fields: [adjustedBy], references: [id], onUpdate: NoAction, map: "fk_adjustments_user")
 
   @@map("stock_adjustments")
+}
+
+enum coupon_discount_type {
+  PERCENTAGE
+  FIXED
+}
+
+enum order_status_enum {
+  PENDING
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+enum order_type_enum {
+  IN_STORE
+  ONLINE
+}
+
+enum payment_method_enum {
+  CASH
+  MOMO
+  VNPAY
+  BANKING
+}
+
+enum payment_status_enum {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum product_status {
+  ACTIVE
+  OUT_OF_STOCK
+  DISCONTINUED
+}
+
+enum table_status_enum {
+  AVAILABLE
+  OCCUPIED
+}
+
+enum transaction_ref_type_enum {
+  ORDER
+  EXPENSE
+  MANUAL
+}
+
+enum transaction_type_enum {
+  INCOME
+  EXPENSE
+}
+
+enum user_status {
+  ACTIVE
+  INACTIVE
 }

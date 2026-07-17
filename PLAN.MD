@@ -305,11 +305,47 @@ SUPABASE_BUCKET="pos-images"
 - [x] `src/utils/constants.js`
 - [x] `src/middlewares/errorMiddleware.js`
 
-### ⬜ Phase 2 — Auth & Users (~10 files)
-- [ ] `authService`, `authController`, `authRoutes`
-- [ ] `authMiddleware`, `roleMiddleware`
-- [ ] `userService`, `userController`, `userRoutes`
-- [ ] `roleService`, `roleController`, `roleRoutes`
+### ✅ Phase 2 — Auth & Users (~13 files)
+
+#### Config & Seed
+- [x] `src/config/seed.js` — tạo sẵn 3 roles (ADMIN, STAFF, USER) khi app khởi động
+
+#### Middlewares
+- [x] `src/middlewares/authMiddleware.js` — verify JWT → attach req.user
+- [x] `src/middlewares/roleMiddleware.js` — kiểm tra role ADMIN/STAFF/USER
+- [x] `src/middlewares/validateMiddleware.js` — validate request bằng Joi
+
+#### Services
+- [x] `src/services/authService.js`
+  - [x] register() — đăng ký, user đầu tiên tự động thành ADMIN
+  - [x] login() — đăng nhập, trả về JWT
+  - [x] getMe() — lấy thông tin user hiện tại
+  - [x] logout() — đăng xuất (stateless)
+- [x] `src/services/userService.js`
+  - [x] getUsers() — danh sách users (phân trang, tìm kiếm)
+  - [x] getUserById() — chi tiết user kèm roles
+  - [x] updateUser() — cập nhật thông tin
+  - [x] deleteUser() — soft delete
+  - [x] assignRoles() — gán roles cho user
+- [x] `src/services/roleService.js`
+  - [x] getRoles() — danh sách roles
+  - [x] createRole() — tạo role mới
+  - [x] updateRole() — cập nhật role
+
+#### Controllers
+- [x] `src/controllers/authController.js`
+- [x] `src/controllers/userController.js`
+- [x] `src/controllers/roleController.js`
+
+#### Routes
+- [x] `src/routes/authRoutes.js` — /api/v1/auth
+- [x] `src/routes/userRoutes.js` — /api/v1/users
+- [x] `src/routes/roleRoutes.js` — /api/v1/roles
+- [x] `src/routes/index.js` — gom tất cả routes
+
+#### App.js
+- [x] Import routes từ src/routes/index.js
+- [x] Gọi seedRoles() khi khởi động
 
 ### ⬜ Phase 3 — Products & Categories (~7 files)
 - [ ] `categoryService`, `categoryController`, `categoryRoutes`
