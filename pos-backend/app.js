@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import morgan from 'morgan';
 import { initSocket } from './src/config/socket.js';
 import { notFoundHandler, errorHandler } from './src/middlewares/errorMiddleware.js';
+import paymentRoutes from './src/routes/paymentRoutes.js';
 
 dotenv.config();
 const app = express();
@@ -27,6 +28,7 @@ app.get('/', (req, res) => {
 });
 
 // TODO: Routes sẽ được thêm ở Phase 2+
+app.use('/api/v1/payments', paymentRoutes);
 
 // Xử lý 404 - đặt sau tất cả routes
 app.use(notFoundHandler);
