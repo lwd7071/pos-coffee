@@ -1,7 +1,7 @@
 import prisma from '../config/prisma.js';
 import * as momoService from '../services/momoService.js';
 import * as paymentService from '../services/paymentService.js';
-import { sendSuccess, sendError } from '../utils/response.js';
+import { successResponse, errorResponse } from '../utils/response.js';
 
 export const createOnlinePayment = async (req, res, next) => {
   try {
@@ -13,11 +13,11 @@ export const createOnlinePayment = async (req, res, next) => {
     });
 
     if (!order) {
-      return sendError(res, 'Order not found', 404);
+      return errorResponse(res, 'Order not found', 404);
     }
 
     if (order.status !== 'PENDING') {
-      return sendError(res, 'Order is not in PENDING state', 400);
+      return errorResponse(res, 'Order is not in PENDING state', 400);
     }
 
     // Create a pending payment record
@@ -33,7 +33,7 @@ export const createOnlinePayment = async (req, res, next) => {
     // Request MoMo payment link
     const payUrl = await momoService.createAioPayment(order, payment);
 
-    return sendSuccess(res, 'AIO Payment created successfully', { payUrl });
+    return successResponse(res, { payUrl }, 'AIO Payment created successfully');
   } catch (error) {
     next(error);
   }
@@ -64,8 +64,8 @@ export const quickPay = async (req, res, next) => {
       where: { id: parseInt(orderId) }
     });
 
-    if (!order) return sendError(res, 'Order not found', 404);
-    if (order.status !== 'PENDING') return sendError(res, 'Order is not in PENDING state', 400);
+    if (!order) return errorResponse(res, 'Order not found', 404);
+    if (order.status !== 'PENDING') return errorResponse(res, 'Order is not in PENDING state', 400);
 
     const payment = await prisma.payment.create({
       data: {
@@ -77,7 +77,7 @@ export const quickPay = async (req, res, next) => {
     });
 
     const result = await momoService.processQuickPay(order, payment, paymentCode);
-    return sendSuccess(res, 'QuickPay processed successfully', result);
+    return successResponse(res, result, 'QuickPay processed successfully');
   } catch (error) {
     next(error);
   }
