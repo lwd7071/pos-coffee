@@ -1,5 +1,6 @@
 import prisma from '../config/prisma.js';
 import * as momoService from '../services/momoService.js';
+import * as paymentService from '../services/paymentService.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 
 export const createOnlinePayment = async (req, res, next) => {
@@ -35,5 +36,22 @@ export const createOnlinePayment = async (req, res, next) => {
     return sendSuccess(res, 'AIO Payment created successfully', { payUrl });
   } catch (error) {
     next(error);
+  }
+};
+
+export const ipnCallback = async (req, res, next) => {
+  try {
+    const payload = req.body;
+    
+    // Process IPN (idempotent)
+    await paymentService.handleMoMoIPN(payload);
+
+    // MoMo expects 204 No Content for successful receipt of IPN
+    return res.status(204).send();
+  } catch (error) {
+    // If an unexpected error occurs, log it and return 400 so MoMo might retry, 
+    // or return 204 if we want them to stop retrying. Usually 400 is safer if it's a transient DB error.
+    console.error('IPN Error:', error);
+    return res.status(400).json({ message: 'Error processing IPN' });
   }
 };

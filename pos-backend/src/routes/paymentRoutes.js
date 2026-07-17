@@ -10,4 +10,7 @@ const roleMiddleware = (roles) => (req, res, next) => next();
 // Ticket 2: AIO Payment
 router.post('/momo/create', authMiddleware, momoController.createOnlinePayment);
 
+// Ticket 3: IPN Webhook (Public, no auth)
+router.post('/momo/ipn', momoController.ipnCallback);
+
 export default router;
