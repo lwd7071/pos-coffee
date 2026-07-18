@@ -8,6 +8,7 @@ export const HTTP_STATUS = {
     UNAUTHORIZED: 401,
     FORBIDDEN: 403,
     NOT_FOUND: 404,
+    CONFLICT: 409,
     INTERNAL_SERVER_ERROR: 500,
 };
 
@@ -32,6 +33,44 @@ export const PAYMENT_METHOD = {
     MOMO: 'MOMO',
     VNPAY: 'VNPAY',
     BANKING: 'BANKING',
+};
+
+// Payment Status
+export const PAYMENT_STATUS = {
+    PENDING: 'PENDING',
+    COMPLETED: 'COMPLETED',
+    FAILED: 'FAILED',
+};
+
+// Table Status
+export const TABLE_STATUS = {
+    AVAILABLE: 'AVAILABLE',
+    OCCUPIED: 'OCCUPIED',
+};
+
+// Order Type
+export const ORDER_TYPE = {
+    IN_STORE: 'IN_STORE',
+    ONLINE: 'ONLINE',
+};
+
+// Product Status
+export const PRODUCT_STATUS = {
+    ACTIVE: 'ACTIVE',
+    OUT_OF_STOCK: 'OUT_OF_STOCK',
+    DISCONTINUED: 'DISCONTINUED',
+};
+
+// User Status
+export const USER_STATUS = {
+    ACTIVE: 'ACTIVE',
+    INACTIVE: 'INACTIVE',
+};
+
+// Coupon Discount Type
+export const COUPON_DISCOUNT_TYPE = {
+    PERCENTAGE: 'PERCENTAGE',
+    FIXED: 'FIXED',
 };
 
 // Pagination defaults
