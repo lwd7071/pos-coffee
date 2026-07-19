@@ -11,6 +11,7 @@ import orderRoutes from './orderRoutes.js';
 import ingredientRoutes from './ingredientRoutes.js';
 import stockRoutes from './stockRoutes.js';
 import cashRoutes from './cashRoutes.js';
+import dashboardRoutes from './dashboardRoutes.js';
 
 const router = Router();
 
@@ -26,5 +27,6 @@ router.use('/orders', orderRoutes);
 router.use('/ingredients', ingredientRoutes);
 router.use('/stock', stockRoutes);
 router.use('/cash-transactions', cashRoutes);
+router.use('/dashboard', dashboardRoutes);
 
 export default router;

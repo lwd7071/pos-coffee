@@ -389,8 +389,21 @@ export const createOrder = async (currentUser, orderData) => {
     try {
         const io = getIO();
         io.emit('order:new', newOrder);
+
+        // Phát thêm trạng thái bàn ăn nếu có gán bàn
+        if (tableId) {
+            const updatedTable = await prisma.table.findUnique({ where: { id: tableId } });
+            if (updatedTable) {
+                io.emit('table:statusUpdated', updatedTable);
+            }
+        }
+
+        // Nếu là đơn tại quầy thanh toán tiền mặt thì đã trừ kho ngay trong transaction
+        if (orderType === 'IN_STORE' && paymentMethod === 'CASH') {
+            await checkAndEmitStockAlerts(items);
+        }
     } catch (e) {
-        // Ignored for testing
+        // Socket errors must not crash or rollback the core business transaction
     }
 
     return newOrder;
@@ -556,9 +569,57 @@ export const updateOrderStatus = async (id, status, updatedByUserId) => {
     try {
         const io = getIO();
         io.emit('order:statusUpdated', updatedOrder);
+
+        // Phát thêm trạng thái bàn nếu bàn được giải phóng về AVAILABLE
+        if (order.tableId && (status === 'COMPLETED' || status === 'CANCELLED')) {
+            const updatedTable = await prisma.table.findUnique({ where: { id: order.tableId } });
+            if (updatedTable) {
+                io.emit('table:statusUpdated', updatedTable);
+            }
+        }
+
+        // Kiểm tra và phát cảnh báo tồn kho thấp khi hoàn thành đơn
+        if (status === 'COMPLETED') {
+            await checkAndEmitStockAlerts(order.orderItems || []);
+        }
     } catch (e) {
-        // Ignored for testing
+        // Socket errors must not crash or rollback the core business transaction
     }
 
     return updatedOrder;
+};
+
+/**
+ * Kiểm tra các nguyên liệu bị ảnh hưởng bởi danh sách items,
+ * nếu rơi xuống dưới minStock thì phát sự kiện stock:lowAlert.
+ * @param {Array} items - Mảng các order items
+ */
+export const checkAndEmitStockAlerts = async (items) => {
+    try {
+        if (!items || items.length === 0) return;
+        const productIds = items.map(item => item.productId);
+        const recipeIngredients = await prisma.productIngredient.findMany({
+            where: { productId: { in: productIds } },
+            select: { ingredientId: true }
+        });
+        const ingredientIds = recipeIngredients.map(ri => ri.ingredientId);
+        if (ingredientIds.length === 0) return;
+
+        // Lấy thông tin tồn kho hiện tại
+        const ingredients = await prisma.ingredient.findMany({
+            where: {
+                id: { in: ingredientIds },
+                deletedAt: null
+            }
+        });
+
+        // Lọc nguyên liệu dưới định mức
+        const alerts = ingredients.filter(ing => Number(ing.currentStock) < Number(ing.minStock));
+        if (alerts.length > 0) {
+            const io = getIO();
+            io.emit('stock:lowAlert', alerts);
+        }
+    } catch (error) {
+        console.error('Lỗi checkAndEmitStockAlerts:', error);
+    }
 };

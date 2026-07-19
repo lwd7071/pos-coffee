@@ -65,9 +65,9 @@ CREATE TABLE "users" (
   "password_hash" VARCHAR(255) NOT NULL,
   "phone" VARCHAR(20) NULL,
   "status" user_status NOT NULL DEFAULT 'ACTIVE',
-  "deleted_at" TIMESTAMP NULL DEFAULT NULL,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  "deleted_at" TIMESTAMPTZ NULL DEFAULT NULL,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 3. user_roles
@@ -90,8 +90,8 @@ CREATE TABLE "addresses" (
   "ward" VARCHAR(100) NOT NULL,
   "address_detail" VARCHAR(255) NOT NULL,
   "is_default" BOOLEAN NOT NULL DEFAULT FALSE,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_addresses_user" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE
 );
 
@@ -100,8 +100,8 @@ CREATE TABLE "tables" (
   "id" SERIAL PRIMARY KEY,
   "table_name" VARCHAR(50) NOT NULL UNIQUE,
   "status" table_status_enum NOT NULL DEFAULT 'AVAILABLE',
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 6. categories
@@ -109,9 +109,9 @@ CREATE TABLE "categories" (
   "id" SERIAL PRIMARY KEY,
   "name" VARCHAR(100) NOT NULL UNIQUE,
   "description" TEXT NULL,
-  "deleted_at" TIMESTAMP NULL DEFAULT NULL,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  "deleted_at" TIMESTAMPTZ NULL DEFAULT NULL,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 7. products
@@ -123,9 +123,9 @@ CREATE TABLE "products" (
   "price" DECIMAL(10, 2) NOT NULL,
   "status" product_status NOT NULL DEFAULT 'ACTIVE',
   "image_url" VARCHAR(255) NULL,
-  "deleted_at" TIMESTAMP NULL DEFAULT NULL,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "deleted_at" TIMESTAMPTZ NULL DEFAULT NULL,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_products_category" FOREIGN KEY ("category_id") REFERENCES "categories" ("id") ON DELETE RESTRICT
 );
 
@@ -139,11 +139,11 @@ CREATE TABLE "coupons" (
   "max_discount" DECIMAL(10, 2) NULL,
   "usage_limit" INT NOT NULL DEFAULT 0,
   "used_count" INT NOT NULL DEFAULT 0,
-  "start_date" TIMESTAMP NOT NULL,
-  "end_date" TIMESTAMP NOT NULL,
+  "start_date" TIMESTAMPTZ NOT NULL,
+  "end_date" TIMESTAMPTZ NOT NULL,
   "active" BOOLEAN NOT NULL DEFAULT TRUE,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 COMMENT ON COLUMN "coupons"."usage_limit" IS '0 nghĩa là không giới hạn';
 
@@ -161,8 +161,8 @@ CREATE TABLE "orders" (
   "staff_id" INT NULL,
   "table_id" INT NULL,
   "address_id" INT NULL,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_orders_customer" FOREIGN KEY ("customer_id") REFERENCES "users" ("id") ON DELETE SET NULL,
   CONSTRAINT "fk_orders_coupon" FOREIGN KEY ("coupon_id") REFERENCES "coupons" ("id") ON DELETE SET NULL,
   CONSTRAINT "fk_orders_staff" FOREIGN KEY ("staff_id") REFERENCES "users" ("id") ON DELETE SET NULL,
@@ -176,7 +176,7 @@ CREATE TABLE "coupon_usages" (
   "coupon_id" INT NOT NULL,
   "user_id" INT NOT NULL,
   "order_id" INT NOT NULL,
-  "used_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "used_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_coupon_usages_coupon" FOREIGN KEY ("coupon_id") REFERENCES "coupons" ("id") ON DELETE CASCADE,
   CONSTRAINT "fk_coupon_usages_user" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE,
   CONSTRAINT "fk_coupon_usages_order" FOREIGN KEY ("order_id") REFERENCES "orders" ("id") ON DELETE CASCADE
@@ -202,9 +202,9 @@ CREATE TABLE "payments" (
   "amount" DECIMAL(10, 2) NOT NULL,
   "status" payment_status_enum NOT NULL DEFAULT 'PENDING',
   "transaction_code" VARCHAR(100) NULL,
-  "paid_at" TIMESTAMP NULL DEFAULT NULL,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "paid_at" TIMESTAMPTZ NULL DEFAULT NULL,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_payments_order" FOREIGN KEY ("order_id") REFERENCES "orders" ("id") ON DELETE CASCADE
 );
 
@@ -215,7 +215,7 @@ CREATE TABLE "order_status_history" (
   "old_status" order_status_enum NULL,
   "new_status" order_status_enum NOT NULL,
   "updated_by" INT NULL,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_order_history_order" FOREIGN KEY ("order_id") REFERENCES "orders" ("id") ON DELETE CASCADE,
   CONSTRAINT "fk_order_history_user" FOREIGN KEY ("updated_by") REFERENCES "users" ("id") ON DELETE SET NULL
 );
@@ -238,7 +238,7 @@ CREATE TABLE "cash_transactions" (
   "expense_category_id" INT NULL,
   "order_id" INT NULL,
   "created_by" INT NULL,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_cash_transactions_expense_cat" FOREIGN KEY ("expense_category_id") REFERENCES "expense_categories" ("id") ON DELETE SET NULL,
   CONSTRAINT "fk_cash_transactions_order" FOREIGN KEY ("order_id") REFERENCES "orders" ("id") ON DELETE SET NULL,
   CONSTRAINT "fk_cash_transactions_user" FOREIGN KEY ("created_by") REFERENCES "users" ("id") ON DELETE SET NULL
@@ -252,7 +252,7 @@ CREATE TABLE "ingredients" (
   "current_stock" DECIMAL(10, 3) NOT NULL DEFAULT 0.000,
   "min_stock" DECIMAL(10, 3) NOT NULL DEFAULT 0.000,
   "cost_per_unit" DECIMAL(10, 2) NULL,
-  "deleted_at" TIMESTAMP NULL DEFAULT NULL
+  "deleted_at" TIMESTAMPTZ NULL DEFAULT NULL
 );
 
 -- 17. product_ingredients
@@ -274,7 +274,7 @@ CREATE TABLE "stock_imports" (
   "total_cost" DECIMAL(10, 2) NOT NULL,
   "supplier" VARCHAR(150) NULL,
   "imported_by" INT NULL,
-  "imported_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "imported_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_imports_ingredient" FOREIGN KEY ("ingredient_id") REFERENCES "ingredients" ("id") ON DELETE CASCADE,
   CONSTRAINT "fk_imports_user" FOREIGN KEY ("imported_by") REFERENCES "users" ("id") ON DELETE SET NULL
 );
@@ -286,7 +286,7 @@ CREATE TABLE "stock_adjustments" (
   "delta" DECIMAL(10, 3) NOT NULL,
   "reason" VARCHAR(255) NULL,
   "adjusted_by" INT NULL,
-  "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "created_at" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "fk_adjustments_ingredient" FOREIGN KEY ("ingredient_id") REFERENCES "ingredients" ("id") ON DELETE CASCADE,
   CONSTRAINT "fk_adjustments_user" FOREIGN KEY ("adjusted_by") REFERENCES "users" ("id") ON DELETE SET NULL
 );

@@ -1,4 +1,5 @@
 import prisma from '../config/prisma.js';
+import { getIO } from '../config/socket.js';
 
 /**
  * Lấy danh sách toàn bộ bàn ăn
@@ -80,6 +81,13 @@ export const updateTable = async (id, data) => {
         }
     });
 
+    try {
+        const io = getIO();
+        io.emit('table:statusUpdated', updatedTable);
+    } catch (e) {
+        // Socket errors must not crash or rollback the core business transaction
+    }
+
     return updatedTable;
 };
 
@@ -101,6 +109,13 @@ export const updateTableStatus = async (id, status) => {
         where: { id },
         data: { status }
     });
+
+    try {
+        const io = getIO();
+        io.emit('table:statusUpdated', updatedTable);
+    } catch (e) {
+        // Socket errors must not crash or rollback the core business transaction
+    }
 
     return updatedTable;
 };

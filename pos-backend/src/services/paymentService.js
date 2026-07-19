@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 import prisma from '../config/prisma.js';
+import { getIO } from '../config/socket.js';
+import { checkAndEmitStockAlerts } from './orderService.js';
 
 export const verifyIpnSignature = (payload) => {
   const secretKey = process.env.MOMO_SECRET_KEY;
@@ -18,10 +20,10 @@ export const verifyIpnSignature = (payload) => {
 
 export const completeMoMoPayment = async (orderId, payload, tx) => {
   // Atomic transaction for successful payment
-  await prisma.$transaction(async (txClient) => {
+  const completedOrder = await prisma.$transaction(async (txClient) => {
     // 1. Update Payment
     const payment = await txClient.payment.findUnique({ where: { id: tx.paymentId } });
-    if (!payment || payment.status === 'COMPLETED') return;
+    if (!payment || payment.status === 'COMPLETED') return null;
 
     await txClient.payment.update({
       where: { id: payment.id },
@@ -43,7 +45,7 @@ export const completeMoMoPayment = async (orderId, payload, tx) => {
     await txClient.orderStatusHistory.create({
       data: {
         orderId: order.id,
-        oldStatus: 'PENDING',
+        oldStatus: order.status,
         newStatus: 'COMPLETED'
       }
     });
@@ -89,7 +91,30 @@ export const completeMoMoPayment = async (orderId, payload, tx) => {
       where: { id: tx.id },
       data: { processedAt: new Date(), resultCode: 0, transId: payload.transId?.toString() }
     });
+
+    return { ...order, status: 'COMPLETED' };
   });
+
+  if (completedOrder) {
+    // Phát socket realtime báo cập nhật trạng thái đơn
+    try {
+      const io = getIO();
+      io.emit('order:statusUpdated', completedOrder);
+
+      // Phát thêm trạng thái bàn nếu bàn được giải phóng về AVAILABLE
+      if (completedOrder.tableId) {
+        const updatedTable = await prisma.table.findUnique({ where: { id: completedOrder.tableId } });
+        if (updatedTable) {
+          io.emit('table:statusUpdated', updatedTable);
+        }
+      }
+
+      // Kiểm tra và phát cảnh báo tồn kho thấp
+      await checkAndEmitStockAlerts(completedOrder.orderItems || []);
+    } catch (e) {
+      // Socket errors must not crash or rollback the core business transaction
+    }
+  }
 };
 
 export const handleMoMoIPN = async (payload) => {

@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import morgan from 'morgan';
 import { initSocket } from './src/config/socket.js';
+import registerSocketEvents from './src/socket/index.js';
 import { notFoundHandler, errorHandler } from './src/middlewares/errorMiddleware.js';
 import paymentRoutes from './src/routes/paymentRoutes.js';
 
@@ -16,7 +17,8 @@ const app = express();
 const server = http.createServer(app);
 
 // Khởi tạo Socket.IO
-initSocket(server);
+const io = initSocket(server);
+registerSocketEvents(io);
 
 // Gọi seed khởi tạo các role
 seedRoles();
