@@ -624,34 +624,30 @@ export const deductStockForOrder = async (tx, orderItems) => {
         }
     }
 
-    // 2. Kiểm tra tồn kho nguyên tử (Atomic Conditional Stock Guard Check)
-    const shortageList = [];
+    // 2. Thực hiện trừ kho có điều kiện nguyên tử (Atomic Conditional Stock Guard Update)
     for (const [ingId, info] of requiredIngredientMap.entries()) {
-        const ing = await tx.ingredient.findUnique({ where: { id: ingId } });
-        const freshStock = ing ? Number(ing.currentStock) : info.currentStock;
-
-        if (freshStock < info.requiredQty) {
-            shortageList.push(`"${info.name}" (Cần: ${info.requiredQty}${info.unit}, Tồn kho: ${freshStock}${info.unit})`);
-        }
-    }
-
-    if (shortageList.length > 0) {
-        throw {
-            status: 400,
-            message: `Không đủ tồn kho nguyên liệu để hoàn tất đơn hàng: ${shortageList.join('; ')}.`
-        };
-    }
-
-    // 3. Thực hiện decrement tồn kho nguyên tử trong cùng transaction
-    for (const [ingId, info] of requiredIngredientMap.entries()) {
-        await tx.ingredient.update({
-            where: { id: ingId },
+        const result = await tx.ingredient.updateMany({
+            where: {
+                id: ingId,
+                currentStock: { gte: info.requiredQty }
+            },
             data: {
                 currentStock: {
                     decrement: info.requiredQty
                 }
             }
         });
+
+        if (result.count === 0) {
+            // Re-fetch fresh stock info for detailed error response
+            const ing = await tx.ingredient.findUnique({ where: { id: ingId } });
+            const freshStock = ing ? Number(ing.currentStock) : info.currentStock;
+            throw {
+                status: 400,
+                message: `Không đủ tồn kho nguyên liệu để hoàn tất đơn hàng: "${info.name}" (Cần: ${info.requiredQty}${info.unit}, Tồn kho: ${freshStock}${info.unit}).`
+            };
+        }
     }
 };
+
 
