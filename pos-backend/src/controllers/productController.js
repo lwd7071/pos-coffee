@@ -143,3 +143,49 @@ export const deleteProduct = async (req, res) => {
         );
     }
 };
+
+/**
+ * Lấy danh sách công thức sản phẩm theo ID
+ */
+export const getProductRecipe = async (req, res) => {
+    try {
+        const id = parseInt(req.params.id);
+        if (isNaN(id)) {
+            return errorResponse(res, 'ID sản phẩm không hợp lệ.', HTTP_STATUS.BAD_REQUEST);
+        }
+
+        const recipe = await productService.getProductRecipe(id);
+        return successResponse(res, recipe, 'Lấy danh sách công thức thành công.');
+    } catch (error) {
+        console.error('Lỗi getProductRecipe controller:', error);
+        return errorResponse(
+            res,
+            error.message || 'Lỗi hệ thống khi lấy công thức sản phẩm.',
+            error.status || HTTP_STATUS.INTERNAL_SERVER_ERROR
+        );
+    }
+};
+
+/**
+ * Cập nhật công thức chế biến cho sản phẩm
+ */
+export const updateProductRecipe = async (req, res) => {
+    try {
+        const id = parseInt(req.params.id);
+        if (isNaN(id)) {
+            return errorResponse(res, 'ID sản phẩm không hợp lệ.', HTTP_STATUS.BAD_REQUEST);
+        }
+
+        const ingredients = req.body.ingredients || [];
+        const recipe = await productService.updateProductRecipe(id, ingredients);
+        return successResponse(res, recipe, 'Cập nhật công thức sản phẩm thành công.');
+    } catch (error) {
+        console.error('Lỗi updateProductRecipe controller:', error);
+        return errorResponse(
+            res,
+            error.message || 'Lỗi hệ thống khi cập nhật công thức sản phẩm.',
+            error.status || HTTP_STATUS.INTERNAL_SERVER_ERROR
+        );
+    }
+};
+

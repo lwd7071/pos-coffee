@@ -47,6 +47,21 @@ export const uploadSingleImage = (fieldName = 'image') => {
 };
 
 /**
+ * Middleware parse JSON string trong req.body cho các trường dạng object/array khi gửi qua multipart/form-data
+ * @param {string} fieldName - Tên trường cần parse JSON (vd: 'ingredients')
+ */
+export const parseJsonField = (fieldName) => (req, res, next) => {
+    if (req.body && typeof req.body[fieldName] === 'string') {
+        try {
+            req.body[fieldName] = JSON.parse(req.body[fieldName]);
+        } catch (e) {
+            return errorResponse(res, `Trường ${fieldName} phải là chuỗi JSON hợp lệ.`, HTTP_STATUS.BAD_REQUEST);
+        }
+    }
+    next();
+};
+
+/**
  * Helper upload file từ buffer lên Supabase Storage
  * @param {Object} file - Đối tượng file từ multer (req.file)
  * @param {string} folder - Thư mục lưu trữ trên bucket (vd: 'products')

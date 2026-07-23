@@ -7,9 +7,6 @@ import morgan from 'morgan';
 import { initSocket } from './src/config/socket.js';
 import registerSocketEvents from './src/socket/index.js';
 import { notFoundHandler, errorHandler } from './src/middlewares/errorMiddleware.js';
-import paymentRoutes from './src/routes/paymentRoutes.js';
-
-import { seedRoles } from './src/config/seed.js';
 import apiRouter from './src/routes/index.js';
 
 dotenv.config();
@@ -19,9 +16,6 @@ const server = http.createServer(app);
 // Khởi tạo Socket.IO
 const io = initSocket(server);
 registerSocketEvents(io);
-
-// Gọi seed khởi tạo các role
-seedRoles();
 
 // Middleware
 app.use(helmet());
@@ -37,9 +31,9 @@ app.get('/', (req, res) => {
 
 // Đăng ký API Routes
 app.use('/api/v1', apiRouter);
-app.use('/api/v1/payments', paymentRoutes);
 
 // Xử lý 404 - đặt sau tất cả routes
+
 app.use(notFoundHandler);
 
 // Xử lý lỗi toàn cục - đặt cuối cùng

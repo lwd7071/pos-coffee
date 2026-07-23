@@ -204,6 +204,21 @@ model Payment {
   @@map("payments")
 }
 
+model PaymentAccount {
+  id            Int                 @id @default(autoincrement())
+  type          payment_method_enum @map("type")
+  accountName   String              @map("account_name") @db.VarChar(100)
+  accountNumber String?             @map("account_number") @db.VarChar(100)
+  bankName      String?             @map("bank_name") @db.VarChar(100)
+  qrImageUrl    String?             @map("qr_image_url") @db.VarChar(255)
+  isActive      Boolean             @default(true) @map("is_active")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("payment_accounts")
+}
+
+
 model OrderStatusHistory {
   id        Int                @id @default(autoincrement())
   orderId   Int                @map("order_id")

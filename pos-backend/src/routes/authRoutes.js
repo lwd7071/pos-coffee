@@ -9,7 +9,9 @@ const router = Router();
 // APIs công khai (Public)
 router.post('/register', validateRequest(registerSchema), authController.register);
 router.post('/login', validateRequest(loginSchema), authController.login);
+router.post('/refresh', validateRequest(refreshTokenSchema), authController.refreshToken);
 router.post('/refresh-token', validateRequest(refreshTokenSchema), authController.refreshToken);
+
 
 // APIs yêu cầu đăng nhập (Authenticated)
 router.post('/logout', protect, authController.logout);

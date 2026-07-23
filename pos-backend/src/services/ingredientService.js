@@ -6,7 +6,7 @@ import prisma from '../config/prisma.js';
 export const getIngredients = async () => {
     return await prisma.ingredient.findMany({
         where: { deletedAt: null },
-        orderBy: { createdAt: 'desc' }
+        orderBy: { id: 'desc' }
     });
 };
 

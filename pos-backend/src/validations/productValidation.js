@@ -18,6 +18,20 @@ export const createProductSchema = Joi.object({
     description: Joi.string().trim().optional(),
     status: Joi.string().valid('ACTIVE', 'OUT_OF_STOCK', 'DISCONTINUED').optional().messages({
         'any.only': 'Trạng thái không hợp lệ.'
+    }),
+    ingredients: Joi.array().items(
+        Joi.object({
+            ingredientId: Joi.number().integer().positive().required().messages({
+                'any.required': 'ID nguyên liệu là bắt buộc.',
+                'number.base': 'ID nguyên liệu phải là số.'
+            }),
+            quantityUsed: Joi.number().positive().required().messages({
+                'any.required': 'Định lượng sử dụng là bắt buộc.',
+                'number.positive': 'Định lượng sử dụng phải lớn hơn 0.'
+            })
+        })
+    ).unique('ingredientId').optional().messages({
+        'array.unique': 'Không được truyền trùng nguyên liệu trong cùng một sản phẩm.'
     })
 });
 
@@ -36,5 +50,20 @@ export const updateProductSchema = Joi.object({
     description: Joi.string().trim().optional(),
     status: Joi.string().valid('ACTIVE', 'OUT_OF_STOCK', 'DISCONTINUED').optional().messages({
         'any.only': 'Trạng thái không hợp lệ.'
+    }),
+    ingredients: Joi.array().items(
+        Joi.object({
+            ingredientId: Joi.number().integer().positive().required().messages({
+                'any.required': 'ID nguyên liệu là bắt buộc.',
+                'number.base': 'ID nguyên liệu phải là số.'
+            }),
+            quantityUsed: Joi.number().positive().required().messages({
+                'any.required': 'Định lượng sử dụng là bắt buộc.',
+                'number.positive': 'Định lượng sử dụng phải lớn hơn 0.'
+            })
+        })
+    ).unique('ingredientId').optional().messages({
+        'array.unique': 'Không được truyền trùng nguyên liệu trong cùng một sản phẩm.'
     })
 });
+

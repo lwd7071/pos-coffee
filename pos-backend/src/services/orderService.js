@@ -229,10 +229,7 @@ export const createOrder = async (currentUser, orderData) => {
             if (tableId) {
                 const table = await tx.table.findUnique({ where: { id: tableId } });
                 if (!table) throw { status: 404, message: 'Bàn ăn không tồn tại.' };
-                if (table.status === 'OCCUPIED') {
-                    throw { status: 400, message: `Bàn "${table.tableName}" hiện đang có khách.` };
-                }
-                // Đổi trạng thái bàn thành OCCUPIED
+                // Đổi trạng thái bàn thành OCCUPIED (giữ nguyên để ghi đè phòng khi đang AVAILABLE)
                 await tx.table.update({
                     where: { id: tableId },
                     data: { status: 'OCCUPIED' }
@@ -353,33 +350,11 @@ export const createOrder = async (currentUser, orderData) => {
                 }
             });
 
-            // Khấu trừ tồn kho nguyên liệu dựa trên công thức chế biến
-            for (const item of itemsWithPrices) {
-                const productIngredients = await tx.productIngredient.findMany({
-                    where: { productId: item.productId }
-                });
-
-                for (const pi of productIngredients) {
-                    await tx.ingredient.update({
-                        where: { id: pi.ingredientId },
-                        data: {
-                            currentStock: {
-                                decrement: Number(pi.quantityUsed) * item.quantity
-                            }
-                        }
-                    });
-                }
-            }
-
-            // Giải phóng bàn ăn về AVAILABLE
-            if (tableId) {
-                await tx.table.update({
-                    where: { id: tableId },
-                    data: { status: 'AVAILABLE' }
-                });
-            }
+            // Khấu trừ tồn kho nguyên liệu dựa trên công thức chế biến kèm Stock Guard & Safety Gate
+            await deductStockForOrder(tx, itemsWithPrices);
 
             order.status = 'COMPLETED';
+
         }
 
         return order;
@@ -494,34 +469,12 @@ export const updateOrderStatus = async (id, status, updatedByUserId) => {
                 }
             });
 
-            // 3. Khấu trừ kho nguyên liệu dựa trên công thức chế biến
+            // 3. Khấu trừ kho nguyên liệu dựa trên công thức chế biến kèm Stock Guard & Safety Gate
             if (order.orderItems) {
-                for (const item of order.orderItems) {
-                    const productIngredients = await tx.productIngredient.findMany({
-                        where: { productId: item.productId }
-                    });
-
-                    for (const pi of productIngredients) {
-                        await tx.ingredient.update({
-                            where: { id: pi.ingredientId },
-                            data: {
-                                currentStock: {
-                                    decrement: Number(pi.quantityUsed) * item.quantity
-                                }
-                            }
-                        });
-                    }
-                }
-            }
-
-            // 4. Giải phóng bàn ăn
-            if (order.tableId) {
-                await tx.table.update({
-                    where: { id: order.tableId },
-                    data: { status: 'AVAILABLE' }
-                });
+                await deductStockForOrder(tx, order.orderItems);
             }
         } else if (status === 'CANCELLED') {
+
             // 1. Giải phóng bàn ăn
             if (order.tableId) {
                 await tx.table.update({
@@ -570,13 +523,14 @@ export const updateOrderStatus = async (id, status, updatedByUserId) => {
         const io = getIO();
         io.emit('order:statusUpdated', updatedOrder);
 
-        // Phát thêm trạng thái bàn nếu bàn được giải phóng về AVAILABLE
-        if (order.tableId && (status === 'COMPLETED' || status === 'CANCELLED')) {
+        // Phát thêm trạng thái bàn nếu bàn được giải phóng về AVAILABLE khi HỦY ĐƠN (CANCELLED)
+        if (order.tableId && status === 'CANCELLED') {
             const updatedTable = await prisma.table.findUnique({ where: { id: order.tableId } });
             if (updatedTable) {
                 io.emit('table:statusUpdated', updatedTable);
             }
         }
+
 
         // Kiểm tra và phát cảnh báo tồn kho thấp khi hoàn thành đơn
         if (status === 'COMPLETED') {
@@ -623,3 +577,81 @@ export const checkAndEmitStockAlerts = async (items) => {
         console.error('Lỗi checkAndEmitStockAlerts:', error);
     }
 };
+
+/**
+ * Helper khấu trừ kho nguyên liệu nguyên tử & bảo vệ tồn kho (Stock Guard) + Safety Gate cho mọi luồng hoàn tất đơn
+ * @param {Object} tx - Prisma Transaction Context
+ * @param {Array} orderItems - Danh sách món trong đơn hàng [{ productId, quantity }]
+ */
+export const deductStockForOrder = async (tx, orderItems) => {
+    if (!orderItems || orderItems.length === 0) return;
+
+    // 1. Gom nhóm (Aggregate) tổng định lượng cần dùng theo từng ingredientId cho toàn bộ đơn hàng
+    const requiredIngredientMap = new Map();
+
+    for (const item of orderItems) {
+        const product = await tx.product.findUnique({
+            where: { id: item.productId },
+            include: {
+                productIngredients: {
+                    include: { ingredient: true }
+                }
+            }
+        });
+
+        if (!product || product.deletedAt) continue;
+
+        // Runtime Safety Gate: Nếu sản phẩm đang ACTIVE / OUT_OF_STOCK nhưng chưa được cấu hình công thức
+        if ((product.status === 'ACTIVE' || product.status === 'OUT_OF_STOCK') && product.productIngredients.length === 0) {
+            throw {
+                status: 400,
+                message: `Sản phẩm "${product.name}" chưa được cấu hình công thức trừ kho. Vui lòng liên hệ Admin bổ sung công thức trước khi bán.`
+            };
+        }
+
+        for (const pi of product.productIngredients) {
+            const qtyNeeded = Number(pi.quantityUsed) * Number(item.quantity);
+            const currentReq = requiredIngredientMap.get(pi.ingredientId) || {
+                ingredientId: pi.ingredientId,
+                name: pi.ingredient.name,
+                unit: pi.ingredient.unit,
+                currentStock: Number(pi.ingredient.currentStock),
+                requiredQty: 0
+            };
+
+            currentReq.requiredQty += qtyNeeded;
+            requiredIngredientMap.set(pi.ingredientId, currentReq);
+        }
+    }
+
+    // 2. Kiểm tra tồn kho nguyên tử (Atomic Conditional Stock Guard Check)
+    const shortageList = [];
+    for (const [ingId, info] of requiredIngredientMap.entries()) {
+        const ing = await tx.ingredient.findUnique({ where: { id: ingId } });
+        const freshStock = ing ? Number(ing.currentStock) : info.currentStock;
+
+        if (freshStock < info.requiredQty) {
+            shortageList.push(`"${info.name}" (Cần: ${info.requiredQty}${info.unit}, Tồn kho: ${freshStock}${info.unit})`);
+        }
+    }
+
+    if (shortageList.length > 0) {
+        throw {
+            status: 400,
+            message: `Không đủ tồn kho nguyên liệu để hoàn tất đơn hàng: ${shortageList.join('; ')}.`
+        };
+    }
+
+    // 3. Thực hiện decrement tồn kho nguyên tử trong cùng transaction
+    for (const [ingId, info] of requiredIngredientMap.entries()) {
+        await tx.ingredient.update({
+            where: { id: ingId },
+            data: {
+                currentStock: {
+                    decrement: info.requiredQty
+                }
+            }
+        });
+    }
+};
+

@@ -11,7 +11,8 @@ export const notFoundHandler = (req, res, next) => {
 // Xử lý lỗi toàn cục
 export const errorHandler = (err, req, res, next) => {
     // Lấy status code từ lỗi, nếu không có thì mặc định 500
-    const statusCode = err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR;
+    const statusCode = err.statusCode || err.status || HTTP_STATUS.INTERNAL_SERVER_ERROR;
+
 
     // Lấy message từ lỗi, nếu không có thì mặc định 'Lỗi server'
     const message = err.message || 'Lỗi server';

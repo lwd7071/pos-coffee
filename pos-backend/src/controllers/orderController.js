@@ -1,15 +1,14 @@
 import * as orderService from '../services/orderService.js';
 import { successResponse, errorResponse, paginatedResponse } from '../utils/response.js';
 import { HTTP_STATUS } from '../utils/constants.js';
+import { getPagination, getPaginationInfo } from '../utils/pagination.js';
 
 /**
  * Lấy danh sách đơn hàng
  */
 export const getOrders = async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 10;
-        const skip = (page - 1) * limit;
+        const { page, limit, skip } = getPagination(req.query);
 
         const filters = {
             status: req.query.status || null,
@@ -21,15 +20,10 @@ export const getOrders = async (req, res) => {
 
         const { orders, total } = await orderService.getOrders(filters, { skip, limit });
         
-        const totalPages = Math.ceil(total / limit);
-        const pagination = {
-            page,
-            limit,
-            total,
-            totalPages
-        };
+        const pagination = getPaginationInfo(page, limit, total);
 
         return paginatedResponse(res, orders, pagination, 'Lấy danh sách đơn hàng thành công.');
+
     } catch (error) {
         console.error('Lỗi getOrders controller:', error);
         return errorResponse(

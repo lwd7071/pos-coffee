@@ -60,13 +60,13 @@ export const getProducts = async (filters = {}, pagination = {}) => {
 };
 
 /**
- * Lấy chi tiết Product theo ID
+ * Lấy chi tiết Product theo ID (Bao gồm công thức chế biến)
  * @param {number} id 
  */
 export const getProductById = async (id) => {
     const product = await prisma.product.findFirst({
         where: {
-            id,
+            id: parseInt(id),
             deletedAt: null
         },
         include: {
@@ -75,6 +75,18 @@ export const getProductById = async (id) => {
                     id: true,
                     name: true
                 }
+            },
+            productIngredients: {
+                include: {
+                    ingredient: {
+                        select: {
+                            id: true,
+                            name: true,
+                            unit: true,
+                            costPerUnit: true
+                        }
+                    }
+                }
             }
         }
     });
@@ -87,101 +99,267 @@ export const getProductById = async (id) => {
 };
 
 /**
- * Tạo Product mới
- * @param {Object} data - { categoryId, name, description, price, status, imageUrl }
+ * Lấy danh sách công thức chế biến của sản phẩm
+ * @param {number} productId 
+ */
+export const getProductRecipe = async (productId) => {
+    const product = await prisma.product.findFirst({
+        where: { id: parseInt(productId), deletedAt: null }
+    });
+
+    if (!product) {
+        throw { status: 404, message: 'Sản phẩm không tồn tại.' };
+    }
+
+    return await prisma.productIngredient.findMany({
+        where: { productId: parseInt(productId) },
+        include: {
+            ingredient: {
+                select: {
+                    id: true,
+                    name: true,
+                    unit: true,
+                    costPerUnit: true
+                }
+            }
+        }
+    });
+};
+
+/**
+ * Cập nhật riêng công thức chế biến của sản phẩm
+ * @param {number} productId 
+ * @param {Array} ingredients - [{ ingredientId, quantityUsed }]
+ */
+export const updateProductRecipe = async (productId, ingredients = []) => {
+    const pId = parseInt(productId);
+
+    const product = await prisma.product.findFirst({
+        where: { id: pId, deletedAt: null }
+    });
+
+    if (!product) {
+        throw { status: 404, message: 'Sản phẩm không tồn tại.' };
+    }
+
+    if ((product.status === 'ACTIVE' || product.status === 'OUT_OF_STOCK') && (!ingredients || ingredients.length === 0)) {
+        throw { status: 400, message: 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.' };
+    }
+
+    // Validate tất cả ingredientId
+    if (ingredients && ingredients.length > 0) {
+        const ingIds = ingredients.map(i => parseInt(i.ingredientId));
+        const validIngs = await prisma.ingredient.findMany({
+            where: { id: { in: ingIds }, deletedAt: null }
+        });
+
+        if (validIngs.length !== ingIds.length) {
+            throw { status: 400, message: 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.' };
+        }
+    }
+
+    return await prisma.$transaction(async (tx) => {
+        await tx.productIngredient.deleteMany({
+            where: { productId: pId }
+        });
+
+        if (ingredients && ingredients.length > 0) {
+            await tx.productIngredient.createMany({
+                data: ingredients.map(ing => ({
+                    productId: pId,
+                    ingredientId: parseInt(ing.ingredientId),
+                    quantityUsed: parseFloat(ing.quantityUsed)
+                }))
+            });
+        }
+
+        return await tx.productIngredient.findMany({
+            where: { productId: pId },
+            include: {
+                ingredient: {
+                    select: { id: true, name: true, unit: true, costPerUnit: true }
+                }
+            }
+        });
+    });
+};
+
+/**
+ * Tạo Product mới kèm công thức chế biến (Atomic Single Transaction)
+ * @param {Object} data - { categoryId, name, description, price, status, imageUrl, ingredients }
  */
 export const createProduct = async (data) => {
-    const { categoryId, name, description, price, status, imageUrl } = data;
+    const { categoryId, name, description, price, status, imageUrl, ingredients } = data;
+    const prodStatus = status || 'ACTIVE';
+
+    // Kiểm tra nguyên tắc công thức cho ACTIVE/OUT_OF_STOCK
+    if ((prodStatus === 'ACTIVE' || prodStatus === 'OUT_OF_STOCK') && (!ingredients || ingredients.length === 0)) {
+        throw { status: 400, message: 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.' };
+    }
 
     // Kiểm tra danh mục tồn tại và hoạt động
     const category = await prisma.category.findFirst({
-        where: { id: categoryId, deletedAt: null }
+        where: { id: parseInt(categoryId), deletedAt: null }
     });
 
     if (!category) {
         throw { status: 400, message: 'Danh mục sản phẩm không tồn tại hoặc đã bị xóa.' };
     }
 
-    const product = await prisma.product.create({
-        data: {
-            name,
-            categoryId,
-            price: parseFloat(price),
-            description: description || null,
-            status: status || 'ACTIVE',
-            imageUrl: imageUrl || null
-        },
-        include: {
-            category: {
-                select: {
-                    id: true,
-                    name: true
+    // Validate tất cả ingredientId trong mảng
+    if (ingredients && ingredients.length > 0) {
+        const ingIds = ingredients.map(i => parseInt(i.ingredientId));
+        const validIngs = await prisma.ingredient.findMany({
+            where: { id: { in: ingIds }, deletedAt: null }
+        });
+
+        if (validIngs.length !== ingIds.length) {
+            throw { status: 400, message: 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.' };
+        }
+    }
+
+    // Atomically create product and productIngredients in single transaction
+    return await prisma.$transaction(async (tx) => {
+        const product = await tx.product.create({
+            data: {
+                name: name.trim(),
+                categoryId: parseInt(categoryId),
+                price: parseFloat(price),
+                description: description ? description.trim() : null,
+                status: prodStatus,
+                imageUrl: imageUrl || null
+            },
+            include: {
+                category: {
+                    select: { id: true, name: true }
                 }
             }
-        }
-    });
+        });
 
-    return product;
+        if (ingredients && ingredients.length > 0) {
+            await tx.productIngredient.createMany({
+                data: ingredients.map(ing => ({
+                    productId: product.id,
+                    ingredientId: parseInt(ing.ingredientId),
+                    quantityUsed: parseFloat(ing.quantityUsed)
+                }))
+            });
+        }
+
+        return await tx.product.findFirst({
+            where: { id: product.id },
+            include: {
+                category: { select: { id: true, name: true } },
+                productIngredients: {
+                    include: {
+                        ingredient: { select: { id: true, name: true, unit: true, costPerUnit: true } }
+                    }
+                }
+            }
+        });
+    });
 };
 
 /**
- * Cập nhật Product (Xóa ảnh cũ trên Supabase nếu cập nhật ảnh mới)
+ * Cập nhật Product kèm Công thức chế biến (Atomic Single Transaction)
  * @param {number} id 
- * @param {Object} data - { categoryId, name, description, price, status, imageUrl }
+ * @param {Object} data - { categoryId, name, description, price, status, imageUrl, ingredients }
  */
 export const updateProduct = async (id, data) => {
-    const { categoryId, name, description, price, status, imageUrl } = data;
+    const pId = parseInt(id);
+    const { categoryId, name, description, price, status, imageUrl, ingredients } = data;
 
-    // Kiểm tra sản phẩm tồn tại
-    const product = await prisma.product.findFirst({
-        where: { id, deletedAt: null }
+    const existingProduct = await prisma.product.findFirst({
+        where: { id: pId, deletedAt: null },
+        include: { productIngredients: true }
     });
 
-    if (!product) {
-        // Nếu upload ảnh mới nhưng cập nhật thất bại thì xóa ảnh mới vừa upload để tránh rác storage
-        if (imageUrl) {
-            await deleteFromSupabase(imageUrl);
-        }
+    if (!existingProduct) {
+        if (imageUrl) await deleteFromSupabase(imageUrl);
         throw { status: 404, message: 'Sản phẩm không tồn tại hoặc đã bị xóa.' };
     }
 
-    // Kiểm tra danh mục nếu được đổi
-    if (categoryId && categoryId !== product.categoryId) {
+    const targetStatus = status || existingProduct.status;
+
+    // Evaluate recipe requirement for target status
+    if (targetStatus === 'ACTIVE' || targetStatus === 'OUT_OF_STOCK') {
+        if (ingredients !== undefined) {
+            if (!ingredients || ingredients.length === 0) {
+                if (imageUrl) await deleteFromSupabase(imageUrl);
+                throw { status: 400, message: 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.' };
+            }
+        } else if (existingProduct.productIngredients.length === 0) {
+            if (imageUrl) await deleteFromSupabase(imageUrl);
+            throw { status: 400, message: 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.' };
+        }
+    }
+
+    if (categoryId && categoryId !== existingProduct.categoryId) {
         const category = await prisma.category.findFirst({
-            where: { id: categoryId, deletedAt: null }
+            where: { id: parseInt(categoryId), deletedAt: null }
         });
         if (!category) {
-            if (imageUrl) {
-                await deleteFromSupabase(imageUrl);
-            }
+            if (imageUrl) await deleteFromSupabase(imageUrl);
             throw { status: 400, message: 'Danh mục sản phẩm không tồn tại hoặc đã bị xóa.' };
         }
     }
 
-    // Nếu cập nhật ảnh mới, thực hiện xóa ảnh cũ
-    const oldImageUrl = product.imageUrl;
+    if (ingredients && ingredients.length > 0) {
+        const ingIds = ingredients.map(i => parseInt(i.ingredientId));
+        const validIngs = await prisma.ingredient.findMany({
+            where: { id: { in: ingIds }, deletedAt: null }
+        });
 
-    const updatedProduct = await prisma.product.update({
-        where: { id },
-        data: {
-            ...(name && { name }),
-            ...(categoryId && { categoryId }),
-            ...(price !== undefined && { price: parseFloat(price) }),
-            ...(description !== undefined && { description }),
-            ...(status && { status }),
-            ...(imageUrl !== undefined && { imageUrl })
-        },
-        include: {
-            category: {
-                select: {
-                    id: true,
-                    name: true
-                }
+        if (validIngs.length !== ingIds.length) {
+            if (imageUrl) await deleteFromSupabase(imageUrl);
+            throw { status: 400, message: 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.' };
+        }
+    }
+
+    const oldImageUrl = existingProduct.imageUrl;
+
+    const updatedProduct = await prisma.$transaction(async (tx) => {
+        await tx.product.update({
+            where: { id: pId },
+            data: {
+                ...(name && { name: name.trim() }),
+                ...(categoryId && { categoryId: parseInt(categoryId) }),
+                ...(price !== undefined && { price: parseFloat(price) }),
+                ...(description !== undefined && { description: description.trim() }),
+                ...(status && { status }),
+                ...(imageUrl !== undefined && { imageUrl })
+            }
+        });
+
+        if (ingredients !== undefined) {
+            await tx.productIngredient.deleteMany({
+                where: { productId: pId }
+            });
+
+            if (ingredients.length > 0) {
+                await tx.productIngredient.createMany({
+                    data: ingredients.map(ing => ({
+                        productId: pId,
+                        ingredientId: parseInt(ing.ingredientId),
+                        quantityUsed: parseFloat(ing.quantityUsed)
+                    }))
+                });
             }
         }
+
+        return await tx.product.findFirst({
+            where: { id: pId },
+            include: {
+                category: { select: { id: true, name: true } },
+                productIngredients: {
+                    include: {
+                        ingredient: { select: { id: true, name: true, unit: true, costPerUnit: true } }
+                    }
+                }
+            }
+        });
     });
 
-    // Xóa ảnh cũ trên Supabase Storage nếu upload thành công ảnh mới
     if (imageUrl && oldImageUrl && oldImageUrl !== imageUrl) {
         await deleteFromSupabase(oldImageUrl);
     }
@@ -194,8 +372,9 @@ export const updateProduct = async (id, data) => {
  * @param {number} id 
  */
 export const deleteProduct = async (id) => {
+    const pId = parseInt(id);
     const product = await prisma.product.findFirst({
-        where: { id, deletedAt: null }
+        where: { id: pId, deletedAt: null }
     });
 
     if (!product) {
@@ -203,12 +382,13 @@ export const deleteProduct = async (id) => {
     }
 
     await prisma.product.update({
-        where: { id },
+        where: { id: pId },
         data: {
             deletedAt: new Date(),
             status: 'DISCONTINUED'
         }
     });
 
-    return { id, message: 'Xóa sản phẩm thành công.' };
+    return { id: pId, message: 'Xóa sản phẩm thành công.' };
 };
+
