@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { nonEmptyUpdate } from './commonValidation.js';
 
 export const createIngredientSchema = Joi.object({
     name: Joi.string().trim().max(100).required().messages({
@@ -19,7 +20,7 @@ export const createIngredientSchema = Joi.object({
     })
 });
 
-export const updateIngredientSchema = Joi.object({
+export const updateIngredientSchema = nonEmptyUpdate(Joi.object({
     name: Joi.string().trim().max(100).optional().messages({
         'string.empty': 'Tên nguyên liệu không được để trống nếu cung cấp.',
         'string.max': 'Tên nguyên liệu không được vượt quá 100 ký tự.'
@@ -34,4 +35,4 @@ export const updateIngredientSchema = Joi.object({
     costPerUnit: Joi.number().min(0).allow(null).optional().messages({
         'number.min': 'Giá vốn của nguyên liệu phải lớn hơn hoặc bằng 0.'
     })
-});
+}));

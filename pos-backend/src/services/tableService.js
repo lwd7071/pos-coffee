@@ -1,5 +1,6 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
-import { getIO } from '../config/socket.js';
+import { getRealtimeDelivery } from '../modules/realtimeDelivery/runtime.js';
 
 /**
  * Lấy danh sách toàn bộ bàn ăn
@@ -12,10 +13,10 @@ export const getTables = async () => {
 
 /**
  * Tạo bàn ăn mới
- * @param {Object} data - { tableName, status }
+ * @param {Object} data - { tableName, zone, capacity, status }
  */
 export const createTable = async (data) => {
-    const { tableName, status } = data;
+    const { tableName, zone, capacity, status } = data;
 
     // Kiểm tra trùng tên bàn (không phân biệt chữ hoa thường)
     const existingTable = await prisma.table.findFirst({
@@ -28,12 +29,14 @@ export const createTable = async (data) => {
     });
 
     if (existingTable) {
-        throw { status: 409, message: `Bàn ăn với tên "${tableName}" đã tồn tại.` };
+        throw errorForStatus(409, `Bàn ăn với tên "${tableName}" đã tồn tại.`);
     }
 
     const table = await prisma.table.create({
         data: {
             tableName: tableName.trim(),
+            zone: zone && zone.trim() ? zone.trim() : 'Khu vực chính',
+            capacity: capacity ? parseInt(capacity) : 4,
             status: status || 'AVAILABLE'
         }
     });
@@ -44,32 +47,33 @@ export const createTable = async (data) => {
 /**
  * Cập nhật thông tin bàn ăn
  * @param {number} id - Table ID
- * @param {Object} data - { tableName, status }
+ * @param {Object} data - { tableName, zone, capacity, status }
  */
 export const updateTable = async (id, data) => {
-    const { tableName, status } = data;
+    const { tableName, zone, capacity, status } = data;
 
     const table = await prisma.table.findUnique({
         where: { id }
     });
 
     if (!table) {
-        throw { status: 404, message: 'Bàn ăn không tồn tại.' };
+        throw errorForStatus(404, 'Bàn ăn không tồn tại.');
     }
 
     if (tableName && tableName.trim().toLowerCase() !== table.tableName.toLowerCase()) {
-        // Kiểm tra tên mới có trùng không
+        // Kiểm tra tên mới có trùng không (loại trừ chính nó)
         const duplicateTable = await prisma.table.findFirst({
             where: {
                 tableName: {
                     equals: tableName.trim(),
                     mode: 'insensitive'
-                }
+                },
+                id: { not: id }
             }
         });
 
         if (duplicateTable) {
-            throw { status: 409, message: `Bàn ăn với tên "${tableName}" đã tồn tại.` };
+            throw errorForStatus(409, `Bàn ăn với tên "${tableName}" đã tồn tại.`);
         }
     }
 
@@ -77,14 +81,15 @@ export const updateTable = async (id, data) => {
         where: { id },
         data: {
             ...(tableName && { tableName: tableName.trim() }),
+            ...(zone !== undefined && { zone: zone && zone.trim() ? zone.trim() : 'Khu vực chính' }),
+            ...(capacity !== undefined && { capacity: parseInt(capacity) }),
             ...(status && { status })
         }
     });
 
     try {
-        const io = getIO();
-        io.emit('table:statusUpdated', updatedTable);
-    } catch (e) {
+        getRealtimeDelivery().tableStatusUpdated(updatedTable);
+    } catch {
         // Socket errors must not crash or rollback the core business transaction
     }
 
@@ -94,67 +99,82 @@ export const updateTable = async (id, data) => {
 /**
  * Cập nhật trạng thái bàn ăn
  * @param {number} id - Table ID
- * @param {string} status - AVAILABLE | OCCUPIED
+ * @param {string} status - AVAILABLE | OCCUPIED | RESERVED
  */
 export const updateTableStatus = async (id, status) => {
-    const table = await prisma.table.findUnique({
-        where: { id }
-    });
+    const table = await prisma.table.findUnique({ where: { id } });
 
     if (!table) {
-        throw { status: 404, message: 'Bàn ăn không tồn tại.' };
+        throw errorForStatus(404, 'Bàn ăn không tồn tại.');
     }
 
-    const updatedTable = await prisma.table.update({
-        where: { id },
+    if (table.status === status) {
+        return table;
+    }
+
+    const claimed = await prisma.table.updateMany({
+        where: { id, status: table.status },
         data: { status }
     });
 
+    if (claimed.count === 0) {
+        const current = await prisma.table.findUnique({ where: { id } });
+        if (current?.status === status) return current;
+        throw errorForStatus(409, 'Trạng thái bàn vừa được thay đổi bởi một yêu cầu khác. Vui lòng tải lại dữ liệu.');
+    }
+
+    const updatedTable = await prisma.table.findUnique({ where: { id } });
+
     try {
-        const io = getIO();
-        io.emit('table:statusUpdated', updatedTable);
-    } catch (e) {
+        getRealtimeDelivery().tableStatusUpdated(updatedTable);
+    } catch {
         // Socket errors must not crash or rollback the core business transaction
     }
 
     return updatedTable;
 };
-
 /**
  * Xóa bàn ăn (Chỉ cho phép xóa nếu bàn đang trống và không có đơn hàng chưa hoàn thành)
  * @param {number} id - Table ID
  */
 export const deleteTable = async (id) => {
-    const table = await prisma.table.findUnique({
-        where: { id }
-    });
+    const table = await prisma.table.findUnique({ where: { id } });
 
     if (!table) {
-        throw { status: 404, message: 'Bàn ăn không tồn tại.' };
+        throw errorForStatus(404, 'Bàn ăn không tồn tại.');
     }
 
-    // Không cho phép xóa bàn đang có khách (OCCUPIED)
     if (table.status === 'OCCUPIED') {
-        throw { status: 400, message: 'Không thể xóa bàn ăn đang có khách (OCCUPIED).' };
+        throw errorForStatus(400, 'Không thể xóa bàn ăn đang có khách (OCCUPIED).');
     }
 
-    // Kiểm tra xem có đơn hàng nào gán với bàn này đang ở trạng thái chưa hoàn thành
-    const activeOrdersCount = await prisma.order.count({
+    if (table.status === 'RESERVED') {
+        throw errorForStatus(400, 'Không thể xóa bàn ăn đang được đặt trước (RESERVED).');
+    }
+
+    const deleted = await prisma.table.deleteMany({
         where: {
-            tableId: id,
-            status: {
-                in: ['PENDING', 'PROCESSING']
+            id,
+            status: 'AVAILABLE',
+            orders: {
+                none: { status: { in: ['PENDING', 'PROCESSING'] } }
             }
         }
     });
 
-    if (activeOrdersCount > 0) {
-        throw { status: 400, message: 'Không thể xóa bàn ăn này vì vẫn còn đơn hàng chưa hoàn thành gán với bàn.' };
+    if (deleted.count === 0) {
+        const current = await prisma.table.findUnique({ where: { id } });
+        if (!current) {
+            throw errorForStatus(404, 'Bàn ăn không tồn tại.');
+        }
+        if (current.status === 'OCCUPIED') {
+            throw errorForStatus(400, 'Không thể xóa bàn ăn đang có khách (OCCUPIED).');
+        }
+        if (current.status === 'RESERVED') {
+            throw errorForStatus(400, 'Không thể xóa bàn ăn đang được đặt trước (RESERVED).');
+        }
+        throw errorForStatus(409, 'Không thể xóa bàn vì vẫn còn đơn hàng đang hoạt động hoặc dữ liệu vừa thay đổi.');
     }
-
-    await prisma.table.delete({
-        where: { id }
-    });
 
     return { id, message: 'Xóa bàn ăn thành công.' };
 };

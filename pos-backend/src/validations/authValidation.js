@@ -32,9 +32,4 @@ export const loginSchema = Joi.object({
     })
 });
 
-export const refreshTokenSchema = Joi.object({
-    refreshToken: Joi.string().trim().required().messages({
-        'any.required': 'Refresh Token không được để trống.',
-        'string.empty': 'Refresh Token không được để trống.'
-    })
-});
+export const refreshTokenSchema = Joi.object({});

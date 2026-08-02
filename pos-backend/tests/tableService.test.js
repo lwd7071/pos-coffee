@@ -10,7 +10,9 @@ vi.mock('../src/config/prisma.js', () => ({
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     order: {
       count: vi.fn(),
@@ -45,7 +47,7 @@ describe('tableService', () => {
       const result = await tableService.createTable({ tableName: 'Bàn 1' });
       expect(result).toEqual(mockCreatedTable);
       expect(prisma.table.create).toHaveBeenCalledWith({
-        data: { tableName: 'Bàn 1', status: 'AVAILABLE' }
+        data: { tableName: 'Bàn 1', zone: 'Khu vực chính', capacity: 4, status: 'AVAILABLE' }
       });
     });
 
@@ -53,7 +55,7 @@ describe('tableService', () => {
       prisma.table.findFirst.mockResolvedValue({ id: 1, tableName: 'Bàn 1' });
 
       await expect(tableService.createTable({ tableName: 'Bàn 1' }))
-        .rejects.toEqual({ status: 409, message: 'Bàn ăn với tên "Bàn 1" đã tồn tại.' });
+        .rejects.toMatchObject({ status: 409, message: 'Bàn ăn với tên "Bàn 1" đã tồn tại.' });
     });
   });
 
@@ -71,7 +73,7 @@ describe('tableService', () => {
       prisma.table.findUnique.mockResolvedValue(null);
 
       await expect(tableService.updateTable(999, { tableName: 'Bàn 2' }))
-        .rejects.toEqual({ status: 404, message: 'Bàn ăn không tồn tại.' });
+        .rejects.toMatchObject({ status: 404, message: 'Bàn ăn không tồn tại.' });
     });
   });
 
@@ -79,7 +81,7 @@ describe('tableService', () => {
     it('should delete table successfully if it is available and has no active orders', async () => {
       prisma.table.findUnique.mockResolvedValue({ id: 1, tableName: 'Bàn 1', status: 'AVAILABLE' });
       prisma.order.count.mockResolvedValue(0);
-      prisma.table.delete.mockResolvedValue({ id: 1 });
+      prisma.table.deleteMany.mockResolvedValue({ count: 1 });
 
       const result = await tableService.deleteTable(1);
       expect(result).toEqual({ id: 1, message: 'Xóa bàn ăn thành công.' });
@@ -89,17 +91,17 @@ describe('tableService', () => {
       prisma.table.findUnique.mockResolvedValue({ id: 1, tableName: 'Bàn 1', status: 'OCCUPIED' });
 
       await expect(tableService.deleteTable(1))
-        .rejects.toEqual({ status: 400, message: 'Không thể xóa bàn ăn đang có khách (OCCUPIED).' });
+        .rejects.toMatchObject({ status: 400, message: 'Không thể xóa bàn ăn đang có khách (OCCUPIED).' });
     });
 
-    it('should throw 400 if table has active orders', async () => {
+    it('should throw 409 if atomic delete detects an active order or concurrent change', async () => {
       prisma.table.findUnique.mockResolvedValue({ id: 1, tableName: 'Bàn 1', status: 'AVAILABLE' });
-      prisma.order.count.mockResolvedValue(1);
+      prisma.table.deleteMany.mockResolvedValue({ count: 0 });
 
       await expect(tableService.deleteTable(1))
-        .rejects.toEqual({
-          status: 400,
-          message: 'Không thể xóa bàn ăn này vì vẫn còn đơn hàng chưa hoàn thành gán với bàn.'
+        .rejects.toMatchObject({
+          status: 409,
+          message: 'Không thể xóa bàn vì vẫn còn đơn hàng đang hoạt động hoặc dữ liệu vừa thay đổi.'
         });
     });
   });

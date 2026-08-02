@@ -1,3 +1,4 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
 
 /**
@@ -27,7 +28,7 @@ export const createCoupon = async (data) => {
     });
 
     if (existingCoupon) {
-        throw { status: 409, message: `Mã giảm giá "${code}" đã tồn tại.` };
+        throw errorForStatus(409, `Mã giảm giá "${code}" đã tồn tại.`);
     }
 
     const coupon = await prisma.coupon.create({
@@ -60,7 +61,7 @@ export const updateCoupon = async (id, data) => {
     });
 
     if (!coupon) {
-        throw { status: 404, message: 'Mã giảm giá không tồn tại.' };
+        throw errorForStatus(404, 'Mã giảm giá không tồn tại.');
     }
 
     if (code && code.trim().toUpperCase() !== coupon.code) {
@@ -75,7 +76,7 @@ export const updateCoupon = async (id, data) => {
         });
 
         if (duplicateCoupon) {
-            throw { status: 409, message: `Mã giảm giá "${code}" đã tồn tại.` };
+            throw errorForStatus(409, `Mã giảm giá "${code}" đã tồn tại.`);
         }
     }
 
@@ -107,7 +108,7 @@ export const deleteCoupon = async (id) => {
     });
 
     if (!coupon) {
-        throw { status: 404, message: 'Mã giảm giá không tồn tại.' };
+        throw errorForStatus(404, 'Mã giảm giá không tồn tại.');
     }
 
     // Kiểm tra xem có đơn hàng PENDING/PROCESSING nào đang dùng coupon này
@@ -119,10 +120,7 @@ export const deleteCoupon = async (id) => {
     });
 
     if (activeOrdersUsingCoupon > 0) {
-        throw {
-            status: 400,
-            message: 'Không thể xóa mã giảm giá này vì vẫn còn đơn hàng chưa hoàn thành đang sử dụng.'
-        };
+        throw errorForStatus(400, 'Không thể xóa mã giảm giá này vì vẫn còn đơn hàng chưa hoàn thành đang sử dụng.');
     }
 
     await prisma.coupon.delete({
@@ -149,32 +147,29 @@ export const validateCoupon = async (code, userId, orderSubtotal) => {
     });
 
     if (!coupon) {
-        throw { status: 404, message: 'Mã giảm giá không tồn tại.' };
+        throw errorForStatus(404, 'Mã giảm giá không tồn tại.');
     }
 
     if (!coupon.active) {
-        throw { status: 400, message: 'Mã giảm giá đã ngưng hoạt động.' };
+        throw errorForStatus(400, 'Mã giảm giá đã ngưng hoạt động.');
     }
 
     const now = new Date();
     if (now < new Date(coupon.startDate)) {
-        throw { status: 400, message: 'Mã giảm giá chưa đến thời gian có hiệu lực.' };
+        throw errorForStatus(400, 'Mã giảm giá chưa đến thời gian có hiệu lực.');
     }
 
     if (now > new Date(coupon.endDate)) {
-        throw { status: 400, message: 'Mã giảm giá đã hết hạn sử dụng.' };
+        throw errorForStatus(400, 'Mã giảm giá đã hết hạn sử dụng.');
     }
 
     if (Number(orderSubtotal) < Number(coupon.minOrderValue)) {
-        throw { 
-            status: 400, 
-            message: `Giá trị đơn hàng chưa đạt mức tối thiểu ${Number(coupon.minOrderValue).toLocaleString('vi-VN')}đ để sử dụng mã này.` 
-        };
+        throw errorForStatus(400, `Giá trị đơn hàng chưa đạt mức tối thiểu ${Number(coupon.minOrderValue).toLocaleString('vi-VN')}đ để sử dụng mã này.`);
     }
 
     // Kiểm tra tổng lượt dùng hệ thống
     if (coupon.usageLimit > 0 && coupon.usedCount >= coupon.usageLimit) {
-        throw { status: 400, message: 'Mã giảm giá đã hết lượt sử dụng trên hệ thống.' };
+        throw errorForStatus(400, 'Mã giảm giá đã hết lượt sử dụng trên hệ thống.');
     }
 
     // Kiểm tra lượt dùng cá nhân (Mỗi người dùng tối đa 1 lần)
@@ -187,7 +182,7 @@ export const validateCoupon = async (code, userId, orderSubtotal) => {
         });
 
         if (userUsage) {
-            throw { status: 400, message: 'Bạn đã sử dụng mã giảm giá này cho một đơn hàng trước đó.' };
+            throw errorForStatus(400, 'Bạn đã sử dụng mã giảm giá này cho một đơn hàng trước đó.');
         }
     }
 

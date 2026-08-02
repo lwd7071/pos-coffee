@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { nonEmptyUpdate } from './commonValidation.js';
 
 export const createAddressSchema = Joi.object({
     receiverName: Joi.string().trim().max(100).required().messages({
@@ -34,7 +35,7 @@ export const createAddressSchema = Joi.object({
     isDefault: Joi.boolean().default(false)
 });
 
-export const updateAddressSchema = Joi.object({
+export const updateAddressSchema = nonEmptyUpdate(Joi.object({
     receiverName: Joi.string().trim().max(100).optional().messages({
         'string.empty': 'Tên người nhận không được để trống nếu cung cấp.',
         'string.max': 'Tên người nhận không được vượt quá 100 ký tự.'
@@ -60,4 +61,4 @@ export const updateAddressSchema = Joi.object({
         'string.max': 'Địa chỉ chi tiết không được vượt quá 255 ký tự.'
     }),
     isDefault: Joi.boolean().optional()
-});
+}));

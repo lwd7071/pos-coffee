@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { nonEmptyUpdate } from './commonValidation.js';
 
 export const createProductSchema = Joi.object({
     name: Joi.string().trim().max(150).required().messages({
@@ -35,7 +36,7 @@ export const createProductSchema = Joi.object({
     })
 });
 
-export const updateProductSchema = Joi.object({
+export const updateProductSchema = nonEmptyUpdate(Joi.object({
     name: Joi.string().trim().max(150).optional().messages({
         'string.empty': 'Tên sản phẩm không được để trống nếu cung cấp.',
         'string.max': 'Tên sản phẩm không được vượt quá 150 ký tự.'
@@ -65,5 +66,7 @@ export const updateProductSchema = Joi.object({
     ).unique('ingredientId').optional().messages({
         'array.unique': 'Không được truyền trùng nguyên liệu trong cùng một sản phẩm.'
     })
+}));
+export const updateProductRecipeSchema = Joi.object({
+    ingredients: updateProductSchema.extract('ingredients').required(),
 });
-

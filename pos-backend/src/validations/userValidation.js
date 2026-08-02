@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { nonEmptyUpdate } from './commonValidation.js';
 
 export const createUserSchema = Joi.object({
     name: Joi.string().trim().required().messages({
@@ -23,10 +24,13 @@ export const createUserSchema = Joi.object({
     })
 });
 
-export const updateUserSchema = Joi.object({
+export const updateUserSchema = nonEmptyUpdate(Joi.object({
     name: Joi.string().trim().optional(),
     email: Joi.string().trim().email().optional().messages({
         'string.email': 'Email không đúng định dạng.'
+    }),
+    password: Joi.string().trim().min(6).optional().messages({
+        'string.min': 'Mật khẩu phải có ít nhất 6 ký tự.'
     }),
     phone: Joi.string().trim().pattern(/^[0-9]{10,11}$/).optional().messages({
         'string.pattern.base': 'Số điện thoại phải từ 10-11 số.'
@@ -34,7 +38,7 @@ export const updateUserSchema = Joi.object({
     status: Joi.string().valid('ACTIVE', 'INACTIVE').optional().messages({
         'any.only': 'Trạng thái chỉ có thể là ACTIVE hoặc INACTIVE.'
     })
-});
+}));
 
 export const assignRolesSchema = Joi.object({
     roleIds: Joi.array().items(Joi.number().integer().positive()).required().messages({

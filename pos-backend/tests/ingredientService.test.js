@@ -24,7 +24,7 @@ describe('ingredientService', () => {
   });
 
   describe('getIngredients', () => {
-    it('should return active ingredients ordered by createdAt desc', async () => {
+    it('should return active ingredients ordered by id desc', async () => {
       const mockIngredients = [{ id: 1, name: 'Sữa tươi', deletedAt: null }];
       prisma.ingredient.findMany.mockResolvedValue(mockIngredients);
 
@@ -32,7 +32,7 @@ describe('ingredientService', () => {
       expect(result).toEqual(mockIngredients);
       expect(prisma.ingredient.findMany).toHaveBeenCalledWith({
         where: { deletedAt: null },
-        orderBy: { createdAt: 'desc' }
+        orderBy: { id: 'desc' }
       });
     });
   });
@@ -67,7 +67,7 @@ describe('ingredientService', () => {
       prisma.productIngredient.count.mockResolvedValue(2); // Used in 2 recipes
 
       await expect(ingredientService.deleteIngredient(1))
-        .rejects.toEqual({
+        .rejects.toMatchObject({
           status: 400,
           message: 'Không thể xóa nguyên liệu này vì vẫn còn sản phẩm đang sử dụng trong công thức. Vui lòng cập nhật công thức sản phẩm trước.'
         });
@@ -76,8 +76,7 @@ describe('ingredientService', () => {
         where: {
           ingredientId: 1,
           product: {
-            deletedAt: null,
-            status: { not: 'DISCONTINUED' }
+            deletedAt: null
           }
         }
       });

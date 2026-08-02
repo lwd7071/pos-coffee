@@ -42,7 +42,7 @@ describe('cashService', () => {
       const data = { name: 'Tiền điện' };
 
       await expect(cashService.createExpenseCategory(data))
-        .rejects.toEqual({ status: 409, message: 'Danh mục chi phí "Tiền điện" đã tồn tại.' });
+        .rejects.toMatchObject({ status: 409, message: 'Danh mục chi phí "Tiền điện" đã tồn tại.' });
     });
   });
 
@@ -90,7 +90,7 @@ describe('cashService', () => {
       };
 
       await expect(cashService.createCashTransaction(2, data))
-        .rejects.toEqual({ status: 400, message: 'Danh mục chi phí không tồn tại.' });
+        .rejects.toMatchObject({ status: 400, message: 'Danh mục chi phí không tồn tại.' });
     });
   });
 
@@ -100,6 +100,9 @@ describe('cashService', () => {
         { type: 'INCOME', amount: 15000000, paymentMethod: 'CASH', createdAt: new Date('2026-07-10T00:00:00.000Z') },
         { type: 'INCOME', amount: 5000000, paymentMethod: 'BANKING', createdAt: new Date('2026-07-15T00:00:00.000Z') },
         { type: 'EXPENSE', amount: 3000000, paymentMethod: 'BANKING', createdAt: new Date('2026-07-20T00:00:00.000Z'), expenseCategory: { name: 'Tiền thuê mặt bằng' } },
+        { type: 'INCOME', amount: 2000000, paymentMethod: 'MOMO', createdAt: new Date('2026-07-18T00:00:00.000Z') },
+        { type: 'EXPENSE', amount: 500000, paymentMethod: 'VNPAY', createdAt: new Date('2026-07-19T00:00:00.000Z') },
+        { type: 'INCOME', amount: 1000, paymentMethod: 'LEGACY_GATEWAY', createdAt: new Date('2026-07-21T00:00:00.000Z') },
       ];
       prisma.cashTransaction.findMany.mockResolvedValue(mockTransactions);
 
@@ -108,10 +111,14 @@ describe('cashService', () => {
         to: '2026-07-31'
       });
 
-      expect(result.totalIncome).toBe(20000000);
-      expect(result.totalExpense).toBe(3000000);
-      expect(result.netProfit).toBe(17000000);
+      expect(result.totalIncome).toBe(22001000);
+      expect(result.totalExpense).toBe(3500000);
+      expect(result.netProfit).toBe(18501000);
       expect(result.byPaymentMethod.CASH.income).toBe(15000000);
+      expect(result.byPaymentMethod.MOMO.income).toBe(2000000);
+      expect(result.byPaymentMethod.VNPAY.expense).toBe(500000);
+      expect(result.byPaymentMethod.LEGACY.income).toBe(1000);
+      expect(Object.keys(result.byPaymentMethod)).toEqual(['CASH', 'BANKING', 'MOMO', 'VNPAY', 'LEGACY']);
       expect(result.byCategory[0].category).toBe('Tiền thuê mặt bằng');
 
       expect(prisma.cashTransaction.findMany).toHaveBeenCalledWith({

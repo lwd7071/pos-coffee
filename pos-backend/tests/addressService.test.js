@@ -91,7 +91,7 @@ describe('addressService', () => {
       prisma.address.count.mockResolvedValue(1); // One other address exists
 
       await expect(addressService.deleteAddress(1, 1))
-        .rejects.toEqual({
+        .rejects.toMatchObject({
           status: 400,
           message: 'Vui lòng đặt một địa chỉ khác làm mặc định trước khi xóa địa chỉ mặc định hiện tại.'
         });

@@ -21,7 +21,7 @@ export const createCashTransactionSchema = Joi.object({
     }),
     paymentMethod: Joi.string().valid('CASH', 'BANKING', 'MOMO', 'VNPAY').required().messages({
         'any.required': 'Phương thức thanh toán không được để trống.',
-        'any.only': 'Phương thức thanh toán chỉ có thể là CASH, BANKING, MOMO hoặc VNPAY.'
+        'any.only': 'Phương thức thanh toán phải là CASH, BANKING, MOMO hoặc VNPAY.'
     }),
     amount: Joi.number().positive().required().messages({
         'any.required': 'Số tiền không được để trống.',

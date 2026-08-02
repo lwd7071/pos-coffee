@@ -1,3 +1,4 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
 
 /**
@@ -36,7 +37,7 @@ export const createIngredient = async (data) => {
     });
 
     if (existingIngredient) {
-        throw { status: 409, message: `Nguyên liệu "${name}" đã tồn tại.` };
+        throw errorForStatus(409, `Nguyên liệu "${name}" đã tồn tại.`);
     }
 
     return await prisma.ingredient.create({
@@ -63,7 +64,7 @@ export const updateIngredient = async (id, data) => {
     });
 
     if (!ingredient || ingredient.deletedAt) {
-        throw { status: 404, message: 'Nguyên liệu không tồn tại.' };
+        throw errorForStatus(404, 'Nguyên liệu không tồn tại.');
     }
 
     if (name && name.trim().toLowerCase() !== ingredient.name.toLowerCase()) {
@@ -75,7 +76,23 @@ export const updateIngredient = async (id, data) => {
         });
 
         if (duplicateIngredient) {
-            throw { status: 409, message: `Nguyên liệu "${name}" đã tồn tại.` };
+            throw errorForStatus(409, `Nguyên liệu "${name}" đã tồn tại.`);
+        }
+    }
+
+    if (unit !== undefined && unit.trim() !== ingredient.unit) {
+        const hasStock = Number(ingredient.currentStock) > 0;
+        const recipeCount = await prisma.productIngredient.count({
+            where: {
+                ingredientId: id,
+                product: {
+                    deletedAt: null
+                }
+            }
+        });
+
+        if (hasStock || recipeCount > 0) {
+            throw errorForStatus(400, 'Không thể đổi đơn vị vì nguyên liệu đã có tồn kho hoặc đang dùng trong công thức. Vui lòng tạo nguyên liệu mới với đơn vị đúng.');
         }
     }
 
@@ -100,25 +117,21 @@ export const deleteIngredient = async (id) => {
     });
 
     if (!ingredient || ingredient.deletedAt) {
-        throw { status: 404, message: 'Nguyên liệu không tồn tại.' };
+        throw errorForStatus(404, 'Nguyên liệu không tồn tại.');
     }
 
-    // Chặn xóa nếu nguyên liệu đang được dùng trong công thức của bất kỳ sản phẩm nào hoạt động
+    // Chặn xóa nếu nguyên liệu đang được dùng trong công thức của bất kỳ sản phẩm nào hoạt động (chưa xóa mềm)
     const recipeCount = await prisma.productIngredient.count({
         where: {
             ingredientId: id,
             product: {
-                deletedAt: null,
-                status: { not: 'DISCONTINUED' }
+                deletedAt: null
             }
         }
     });
 
     if (recipeCount > 0) {
-        throw {
-            status: 400,
-            message: 'Không thể xóa nguyên liệu này vì vẫn còn sản phẩm đang sử dụng trong công thức. Vui lòng cập nhật công thức sản phẩm trước.'
-        };
+        throw errorForStatus(400, 'Không thể xóa nguyên liệu này vì vẫn còn sản phẩm đang sử dụng trong công thức. Vui lòng cập nhật công thức sản phẩm trước.');
     }
 
     await prisma.ingredient.update({

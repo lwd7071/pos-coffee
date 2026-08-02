@@ -1,3 +1,4 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
 
 /**
@@ -51,7 +52,7 @@ export const getCategoryById = async (id) => {
     });
 
     if (!category) {
-        throw { status: 404, message: 'Danh mục không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Danh mục không tồn tại hoặc đã bị xóa.');
     }
 
     return category;
@@ -81,7 +82,7 @@ export const createCategory = async (data) => {
             });
             return restoredCategory;
         }
-        throw { status: 409, message: 'Danh mục với tên này đã tồn tại.' };
+        throw errorForStatus(409, 'Danh mục với tên này đã tồn tại.');
     }
 
     const category = await prisma.category.create({
@@ -107,7 +108,7 @@ export const updateCategory = async (id, data) => {
     });
 
     if (!category) {
-        throw { status: 404, message: 'Danh mục không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Danh mục không tồn tại hoặc đã bị xóa.');
     }
 
     if (name && name !== category.name) {
@@ -116,9 +117,9 @@ export const updateCategory = async (id, data) => {
         });
         if (existingCategory) {
             if (existingCategory.deletedAt) {
-                throw { status: 400, message: 'Tên danh mục này đã tồn tại trong danh sách bị xóa mềm. Hãy khôi phục hoặc dùng tên khác.' };
+                throw errorForStatus(400, 'Tên danh mục này đã tồn tại trong danh sách bị xóa mềm. Hãy khôi phục hoặc dùng tên khác.');
             }
-            throw { status: 409, message: 'Tên danh mục này đã được sử dụng.' };
+            throw errorForStatus(409, 'Tên danh mục này đã được sử dụng.');
         }
     }
 
@@ -143,7 +144,7 @@ export const deleteCategory = async (id) => {
     });
 
     if (!category) {
-        throw { status: 404, message: 'Danh mục không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Danh mục không tồn tại hoặc đã bị xóa.');
     }
 
     // Kiểm tra xem có sản phẩm nào thuộc danh mục này chưa bị xóa mềm không
@@ -155,7 +156,7 @@ export const deleteCategory = async (id) => {
     });
 
     if (activeProductsCount > 0) {
-        throw { status: 400, message: 'Không thể xóa danh mục này vì vẫn còn sản phẩm đang hoạt động thuộc danh mục.' };
+        throw errorForStatus(400, 'Không thể xóa danh mục này vì vẫn còn sản phẩm đang hoạt động thuộc danh mục.');
     }
 
     await prisma.category.update({

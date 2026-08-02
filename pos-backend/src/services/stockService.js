@@ -1,3 +1,4 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
 
 /**
@@ -32,11 +33,11 @@ export const createStockImport = async (importedById, data) => {
         });
 
         if (!ingredient || ingredient.deletedAt) {
-            throw { status: 404, message: 'Nguyên liệu không tồn tại.' };
+            throw errorForStatus(404, 'Nguyên liệu không tồn tại.');
         }
 
         // Tăng tồn kho nguyên liệu (không tự cập nhật costPerUnit trong bảng Ingredient theo yêu cầu của bạn)
-        const updatedIngredient = await tx.ingredient.update({
+        await tx.ingredient.update({
             where: { id: ingredientId },
             data: {
                 currentStock: {
@@ -86,6 +87,7 @@ export const getStockAdjustments = async () => {
  */
 export const createStockAdjustment = async (adjustedById, data) => {
     const { ingredientId, delta, reason } = data;
+    const numericDelta = Number(delta);
 
     return await prisma.$transaction(async (tx) => {
         // Kiểm tra nguyên liệu tồn tại và hoạt động
@@ -94,31 +96,42 @@ export const createStockAdjustment = async (adjustedById, data) => {
         });
 
         if (!ingredient || ingredient.deletedAt) {
-            throw { status: 404, message: 'Nguyên liệu không tồn tại.' };
+            throw errorForStatus(404, 'Nguyên liệu không tồn tại.');
         }
 
-        // Kiểm tra nếu điều chỉnh âm vượt quá số lượng tồn hiện tại
-        const newStock = Number(ingredient.currentStock) + Number(delta);
-        if (newStock < 0) {
-            throw {
-                status: 400,
-                message: `Số lượng điều chỉnh vượt quá lượng tồn kho hiện tại (Tồn kho hiện tại: ${Number(ingredient.currentStock)}).`
-            };
-        }
+        if (numericDelta >= 0) {
+            await tx.ingredient.update({
+                where: { id: ingredientId },
+                data: {
+                    currentStock: {
+                        increment: numericDelta
+                    }
+                }
+            });
+        } else {
+            const absDelta = Math.abs(numericDelta);
+            const result = await tx.ingredient.updateMany({
+                where: {
+                    id: ingredientId,
+                    currentStock: { gte: absDelta }
+                },
+                data: {
+                    currentStock: {
+                        decrement: absDelta
+                    }
+                }
+            });
 
-        // Cập nhật tồn kho nguyên liệu
-        await tx.ingredient.update({
-            where: { id: ingredientId },
-            data: {
-                currentStock: newStock
+            if (result.count === 0) {
+                throw errorForStatus(400, 'Không đủ tồn kho để điều chỉnh giảm.');
             }
-        });
+        }
 
         // Tạo bản ghi StockAdjustment
         const stockAdjustment = await tx.stockAdjustment.create({
             data: {
                 ingredientId,
-                delta,
+                delta: numericDelta,
                 reason: reason.trim(),
                 adjustedBy: adjustedById
             }

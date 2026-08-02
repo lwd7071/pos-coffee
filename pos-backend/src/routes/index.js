@@ -13,6 +13,7 @@ import stockRoutes from './stockRoutes.js';
 import cashRoutes from './cashRoutes.js';
 import dashboardRoutes from './dashboardRoutes.js';
 import paymentAccountRoutes from './paymentAccountRoutes.js';
+import adminReviewRoutes from './adminReviewRoutes.js';
 
 const router = Router();
 
@@ -30,6 +31,7 @@ router.use('/stock', stockRoutes);
 router.use('/cash-transactions', cashRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/payment-accounts', paymentAccountRoutes);
+router.use('/admin/reviews', adminReviewRoutes);
 
 export default router;
 

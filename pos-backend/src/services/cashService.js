@@ -1,3 +1,4 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
 
 /**
@@ -22,7 +23,7 @@ export const createExpenseCategory = async (data) => {
     });
 
     if (existingCategory) {
-        throw { status: 409, message: `Danh mục chi phí "${name}" đã tồn tại.` };
+        throw errorForStatus(409, `Danh mục chi phí "${name}" đã tồn tại.`);
     }
 
     return await prisma.expenseCategory.create({
@@ -61,7 +62,7 @@ export const createCashTransaction = async (createdById, data) => {
     // Validate theo loại thu/chi
     if (type === 'EXPENSE') {
         if (!expenseCategoryId) {
-            throw { status: 400, message: 'Danh mục chi phí bắt buộc phải có đối với giao dịch CHI.' };
+            throw errorForStatus(400, 'Danh mục chi phí bắt buộc phải có đối với giao dịch CHI.');
         }
 
         const category = await prisma.expenseCategory.findUnique({
@@ -69,7 +70,7 @@ export const createCashTransaction = async (createdById, data) => {
         });
 
         if (!category) {
-            throw { status: 400, message: 'Danh mục chi phí không tồn tại.' };
+            throw errorForStatus(400, 'Danh mục chi phí không tồn tại.');
         }
     }
 
@@ -134,7 +135,8 @@ export const getCashTransactionsSummary = async (queryFilters = {}) => {
         CASH: { income: 0, expense: 0 },
         BANKING: { income: 0, expense: 0 },
         MOMO: { income: 0, expense: 0 },
-        VNPAY: { income: 0, expense: 0 }
+        VNPAY: { income: 0, expense: 0 },
+        LEGACY: { income: 0, expense: 0 }
     };
 
     const categoryMap = {};
@@ -143,14 +145,12 @@ export const getCashTransactionsSummary = async (queryFilters = {}) => {
         const amt = Number(t.amount);
         if (t.type === 'INCOME') {
             totalIncome += amt;
-            if (byPaymentMethod[t.paymentMethod]) {
-                byPaymentMethod[t.paymentMethod].income += amt;
-            }
+            const methodSummary = byPaymentMethod[t.paymentMethod] || byPaymentMethod.LEGACY;
+            methodSummary.income += amt;
         } else if (t.type === 'EXPENSE') {
             totalExpense += amt;
-            if (byPaymentMethod[t.paymentMethod]) {
-                byPaymentMethod[t.paymentMethod].expense += amt;
-            }
+            const methodSummary = byPaymentMethod[t.paymentMethod] || byPaymentMethod.LEGACY;
+            methodSummary.expense += amt;
             if (t.expenseCategory) {
                 const catName = t.expenseCategory.name;
                 categoryMap[catName] = (categoryMap[catName] || 0) + amt;

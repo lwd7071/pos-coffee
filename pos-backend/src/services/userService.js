@@ -1,3 +1,5 @@
+import { errorForStatus } from '../errors/AppError.js';
+import { getAuthSessionModule } from '../modules/authSession/runtime.js';
 import bcrypt from 'bcrypt';
 import prisma from '../config/prisma.js';
 
@@ -48,7 +50,8 @@ export const getUsers = async (filters = {}, pagination = {}) => {
     ]);
 
     const formattedUsers = users.map(user => {
-        const { passwordHash, ...userWithoutPassword } = user;
+        const userWithoutPassword = { ...user };
+        delete userWithoutPassword.passwordHash;
         return {
             ...userWithoutPassword,
             roles: user.roles.map(ur => ur.role.name)
@@ -78,10 +81,11 @@ export const getUserById = async (id) => {
     });
 
     if (!user) {
-        throw { status: 404, message: 'Người dùng không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Người dùng không tồn tại hoặc đã bị xóa.');
     }
 
-    const { passwordHash, ...userWithoutPassword } = user;
+    const userWithoutPassword = { ...user };
+    delete userWithoutPassword.passwordHash;
     return {
         ...userWithoutPassword,
         roles: user.roles.map(ur => ur.role.name)
@@ -101,7 +105,7 @@ export const createUser = async (data) => {
     });
 
     if (existingUser) {
-        throw { status: 400, message: 'Email đã được sử dụng.' };
+        throw errorForStatus(400, 'Email đã được sử dụng.');
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -112,7 +116,7 @@ export const createUser = async (data) => {
             where: { id: { in: roleIds } }
         });
         if (rolesCount !== roleIds.length) {
-            throw { status: 400, message: 'Một hoặc nhiều Role ID không hợp lệ.' };
+            throw errorForStatus(400, 'Một hoặc nhiều Role ID không hợp lệ.');
         }
     }
 
@@ -138,7 +142,8 @@ export const createUser = async (data) => {
         }
     });
 
-    const { passwordHash: _, ...userWithoutPassword } = user;
+    const userWithoutPassword = { ...user };
+    delete userWithoutPassword.passwordHash;
     return {
         ...userWithoutPassword,
         roles: user.roles.map(ur => ur.role.name)
@@ -151,14 +156,14 @@ export const createUser = async (data) => {
  * @param {Object} data - { name, email, phone, status }
  */
 export const updateUser = async (id, data) => {
-    const { name, email, phone, status } = data;
+    const { name, email, password, phone, status } = data;
 
     const user = await prisma.user.findFirst({
         where: { id, deletedAt: null }
     });
 
     if (!user) {
-        throw { status: 404, message: 'Người dùng không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Người dùng không tồn tại hoặc đã bị xóa.');
     }
 
     if (email && email !== user.email) {
@@ -166,8 +171,13 @@ export const updateUser = async (id, data) => {
             where: { email }
         });
         if (existingEmail) {
-            throw { status: 400, message: 'Email đã được sử dụng.' };
+            throw errorForStatus(400, 'Email đã được sử dụng.');
         }
+    }
+
+    const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
+    if (status === 'INACTIVE' || password) {
+        await getAuthSessionModule().revokeAllForUser(id);
     }
 
     const updatedUser = await prisma.user.update({
@@ -175,6 +185,7 @@ export const updateUser = async (id, data) => {
         data: {
             ...(name && { name }),
             ...(email && { email }),
+            ...(passwordHash && { passwordHash }),
             ...(phone !== undefined && { phone }),
             ...(status && { status })
         },
@@ -187,7 +198,8 @@ export const updateUser = async (id, data) => {
         }
     });
 
-    const { passwordHash: _, ...userWithoutPassword } = updatedUser;
+    const userWithoutPassword = { ...updatedUser };
+    delete userWithoutPassword.passwordHash;
     return {
         ...userWithoutPassword,
         roles: updatedUser.roles.map(ur => ur.role.name)
@@ -204,8 +216,10 @@ export const deleteUser = async (id) => {
     });
 
     if (!user) {
-        throw { status: 404, message: 'Người dùng không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Người dùng không tồn tại hoặc đã bị xóa.');
     }
+
+    await getAuthSessionModule().revokeAllForUser(id);
 
     const deletedUser = await prisma.user.update({
         where: { id },
@@ -229,7 +243,7 @@ export const assignRoles = async (id, roleIds) => {
     });
 
     if (!user) {
-        throw { status: 404, message: 'Người dùng không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Người dùng không tồn tại hoặc đã bị xóa.');
     }
 
     const roles = await prisma.role.findMany({
@@ -237,7 +251,7 @@ export const assignRoles = async (id, roleIds) => {
     });
 
     if (roles.length !== roleIds.length) {
-        throw { status: 400, message: 'Một hoặc nhiều Role ID không hợp lệ.' };
+        throw errorForStatus(400, 'Một hoặc nhiều Role ID không hợp lệ.');
     }
 
     // Xóa hết role cũ và gán role mới trong 1 transaction
@@ -264,7 +278,8 @@ export const assignRoles = async (id, roleIds) => {
         }
     });
 
-    const { passwordHash: _, ...userWithoutPassword } = updatedUser;
+    const userWithoutPassword = { ...updatedUser };
+    delete userWithoutPassword.passwordHash;
     return {
         ...userWithoutPassword,
         roles: updatedUser.roles.map(ur => ur.role.name)

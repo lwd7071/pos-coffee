@@ -1,5 +1,7 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
-import { deleteFromSupabase } from '../middlewares/uploadMiddleware.js';
+import { getStorageModule } from '../modules/storage/runtime.js';
+import { toPublicProduct, toPublicProducts } from '../domain/publicProduct.js';
 
 /**
  * Lấy danh sách Products (hỗ trợ phân trang, tìm kiếm, lọc)
@@ -56,11 +58,11 @@ export const getProducts = async (filters = {}, pagination = {}) => {
         prisma.product.count({ where })
     ]);
 
-    return { products, total };
+    return { products: toPublicProducts(products), total };
 };
 
 /**
- * Lấy chi tiết Product theo ID (Bao gồm công thức chế biến)
+ * Lấy chi tiết Product theo ID qua public projection
  * @param {number} id 
  */
 export const getProductById = async (id) => {
@@ -75,27 +77,15 @@ export const getProductById = async (id) => {
                     id: true,
                     name: true
                 }
-            },
-            productIngredients: {
-                include: {
-                    ingredient: {
-                        select: {
-                            id: true,
-                            name: true,
-                            unit: true,
-                            costPerUnit: true
-                        }
-                    }
-                }
             }
         }
     });
 
     if (!product) {
-        throw { status: 404, message: 'Sản phẩm không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Sản phẩm không tồn tại hoặc đã bị xóa.');
     }
 
-    return product;
+    return toPublicProduct(product);
 };
 
 /**
@@ -108,7 +98,7 @@ export const getProductRecipe = async (productId) => {
     });
 
     if (!product) {
-        throw { status: 404, message: 'Sản phẩm không tồn tại.' };
+        throw errorForStatus(404, 'Sản phẩm không tồn tại.');
     }
 
     return await prisma.productIngredient.findMany({
@@ -139,11 +129,11 @@ export const updateProductRecipe = async (productId, ingredients = []) => {
     });
 
     if (!product) {
-        throw { status: 404, message: 'Sản phẩm không tồn tại.' };
+        throw errorForStatus(404, 'Sản phẩm không tồn tại.');
     }
 
     if ((product.status === 'ACTIVE' || product.status === 'OUT_OF_STOCK') && (!ingredients || ingredients.length === 0)) {
-        throw { status: 400, message: 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.' };
+        throw errorForStatus(400, 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.');
     }
 
     // Validate tất cả ingredientId
@@ -154,7 +144,7 @@ export const updateProductRecipe = async (productId, ingredients = []) => {
         });
 
         if (validIngs.length !== ingIds.length) {
-            throw { status: 400, message: 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.' };
+            throw errorForStatus(400, 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.');
         }
     }
 
@@ -194,7 +184,7 @@ export const createProduct = async (data) => {
 
     // Kiểm tra nguyên tắc công thức cho ACTIVE/OUT_OF_STOCK
     if ((prodStatus === 'ACTIVE' || prodStatus === 'OUT_OF_STOCK') && (!ingredients || ingredients.length === 0)) {
-        throw { status: 400, message: 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.' };
+        throw errorForStatus(400, 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.');
     }
 
     // Kiểm tra danh mục tồn tại và hoạt động
@@ -203,7 +193,7 @@ export const createProduct = async (data) => {
     });
 
     if (!category) {
-        throw { status: 400, message: 'Danh mục sản phẩm không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(400, 'Danh mục sản phẩm không tồn tại hoặc đã bị xóa.');
     }
 
     // Validate tất cả ingredientId trong mảng
@@ -214,7 +204,7 @@ export const createProduct = async (data) => {
         });
 
         if (validIngs.length !== ingIds.length) {
-            throw { status: 400, message: 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.' };
+            throw errorForStatus(400, 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.');
         }
     }
 
@@ -275,8 +265,7 @@ export const updateProduct = async (id, data) => {
     });
 
     if (!existingProduct) {
-        if (imageUrl) await deleteFromSupabase(imageUrl);
-        throw { status: 404, message: 'Sản phẩm không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Sản phẩm không tồn tại hoặc đã bị xóa.');
     }
 
     const targetStatus = status || existingProduct.status;
@@ -285,12 +274,10 @@ export const updateProduct = async (id, data) => {
     if (targetStatus === 'ACTIVE' || targetStatus === 'OUT_OF_STOCK') {
         if (ingredients !== undefined) {
             if (!ingredients || ingredients.length === 0) {
-                if (imageUrl) await deleteFromSupabase(imageUrl);
-                throw { status: 400, message: 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.' };
+                throw errorForStatus(400, 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.');
             }
         } else if (existingProduct.productIngredients.length === 0) {
-            if (imageUrl) await deleteFromSupabase(imageUrl);
-            throw { status: 400, message: 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.' };
+            throw errorForStatus(400, 'Sản phẩm ở trạng thái Hoạt động (ACTIVE/OUT_OF_STOCK) bắt buộc phải có ít nhất 1 dòng nguyên liệu trừ kho.');
         }
     }
 
@@ -299,8 +286,7 @@ export const updateProduct = async (id, data) => {
             where: { id: parseInt(categoryId), deletedAt: null }
         });
         if (!category) {
-            if (imageUrl) await deleteFromSupabase(imageUrl);
-            throw { status: 400, message: 'Danh mục sản phẩm không tồn tại hoặc đã bị xóa.' };
+            throw errorForStatus(400, 'Danh mục sản phẩm không tồn tại hoặc đã bị xóa.');
         }
     }
 
@@ -311,8 +297,7 @@ export const updateProduct = async (id, data) => {
         });
 
         if (validIngs.length !== ingIds.length) {
-            if (imageUrl) await deleteFromSupabase(imageUrl);
-            throw { status: 400, message: 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.' };
+            throw errorForStatus(400, 'Một hoặc nhiều nguyên liệu chọn không tồn tại trong hệ thống.');
         }
     }
 
@@ -361,7 +346,7 @@ export const updateProduct = async (id, data) => {
     });
 
     if (imageUrl && oldImageUrl && oldImageUrl !== imageUrl) {
-        await deleteFromSupabase(oldImageUrl);
+        await getStorageModule().delete(oldImageUrl);
     }
 
     return updatedProduct;
@@ -378,7 +363,7 @@ export const deleteProduct = async (id) => {
     });
 
     if (!product) {
-        throw { status: 404, message: 'Sản phẩm không tồn tại hoặc đã bị xóa.' };
+        throw errorForStatus(404, 'Sản phẩm không tồn tại hoặc đã bị xóa.');
     }
 
     await prisma.product.update({

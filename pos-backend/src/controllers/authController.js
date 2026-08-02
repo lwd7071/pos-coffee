@@ -1,6 +1,7 @@
 import * as authService from '../services/authService.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { HTTP_STATUS } from '../utils/constants.js';
+import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from '../modules/authSession/refreshCookie.js';
 
 /**
  * Đăng ký tài khoản
@@ -25,7 +26,8 @@ export const register = async (req, res) => {
 export const login = async (req, res) => {
     try {
         const { email, password } = req.body;
-        const result = await authService.login(email, password);
+        const { refreshToken, ...result } = await authService.login(email, password);
+        setRefreshCookie(res, refreshToken);
         return successResponse(res, result, 'Đăng nhập thành công.');
     } catch (error) {
         console.error('Lỗi login controller:', error);
@@ -42,13 +44,14 @@ export const login = async (req, res) => {
  */
 export const refreshToken = async (req, res) => {
     try {
-        const { refreshToken } = req.body;
+        const refreshToken = readRefreshCookie(req);
         if (!refreshToken) {
-            return errorResponse(res, 'Vui lòng cung cấp Refresh Token.', HTTP_STATUS.BAD_REQUEST);
+            return errorResponse(res, 'Refresh cookie không tồn tại.', HTTP_STATUS.UNAUTHORIZED);
         }
 
-        const result = await authService.refreshToken(refreshToken);
-        return successResponse(res, result, 'Lấy Access Token mới thành công.');
+        const { refreshToken: nextRefreshToken, accessToken } = await authService.refreshToken(refreshToken);
+        setRefreshCookie(res, nextRefreshToken);
+        return successResponse(res, { accessToken }, 'Lấy Access Token mới thành công.');
     } catch (error) {
         console.error('Lỗi refreshToken controller:', error);
         return errorResponse(
@@ -64,7 +67,8 @@ export const refreshToken = async (req, res) => {
  */
 export const logout = async (req, res) => {
     try {
-        const result = await authService.logout();
+        const result = await authService.logout(readRefreshCookie(req));
+        clearRefreshCookie(res);
         return successResponse(res, null, result.message);
     } catch (error) {
         console.error('Lỗi logout controller:', error);

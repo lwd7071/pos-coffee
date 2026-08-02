@@ -3,20 +3,27 @@ import * as ingredientController from '../controllers/ingredientController.js';
 import { protect } from '../middlewares/authMiddleware.js';
 import { authorize } from '../middlewares/roleMiddleware.js';
 import { validateRequest } from '../middlewares/validateMiddleware.js';
+import { emptyQuerySchema, idParamSchema } from '../validations/commonValidation.js';
 import { createIngredientSchema, updateIngredientSchema } from '../validations/ingredientValidation.js';
 
 const router = Router();
 
-// Tất cả các API liên quan đến nguyên liệu đều yêu cầu đăng nhập
+// Tất cả các route quản lý nguyên liệu master đều yêu cầu đăng nhập (authenticated user)
 router.use(protect);
 
-// Xem danh sách và cảnh báo tồn kho: ADMIN và STAFF đều có quyền
-router.get('/', authorize('ADMIN', 'STAFF'), ingredientController.getIngredients);
-router.get('/low-stock', authorize('ADMIN', 'STAFF'), ingredientController.getLowStockIngredients);
+// [ADMIN, STAFF] Xem danh sách nguyên liệu master theo Đơn vị cơ sở
+router.get('/', authorize('ADMIN', 'STAFF'), validateRequest(emptyQuerySchema, 'query'), ingredientController.getIngredients);
 
-// Các thao tác thay đổi dữ liệu (Thêm, Sửa, Xóa): Chỉ ADMIN được phép
+// [ADMIN, STAFF] Xem danh sách nguyên liệu chạm ngưỡng cảnh báo tồn kho (low stock)
+router.get('/low-stock', authorize('ADMIN', 'STAFF'), validateRequest(emptyQuerySchema, 'query'), ingredientController.getLowStockIngredients);
+
+// [ADMIN only] Tạo mới nguyên liệu master (name, unit, minStock, costPerUnit)
 router.post('/', authorize('ADMIN'), validateRequest(createIngredientSchema), ingredientController.createIngredient);
-router.put('/:id', authorize('ADMIN'), validateRequest(updateIngredientSchema), ingredientController.updateIngredient);
-router.delete('/:id', authorize('ADMIN'), ingredientController.deleteIngredient);
+
+// [ADMIN only] Cập nhật thông tin nguyên liệu master (Chặn đổi đơn vị nếu tồn kho > 0)
+router.put('/:id', authorize('ADMIN'), validateRequest(idParamSchema, 'params'), validateRequest(updateIngredientSchema), ingredientController.updateIngredient);
+
+// [ADMIN only] Xóa nguyên liệu master (Chặn xóa nếu nguyên liệu đang được dùng trong công thức món ACTIVE/OUT_OF_STOCK)
+router.delete('/:id', authorize('ADMIN'), validateRequest(idParamSchema, 'params'), ingredientController.deleteIngredient);
 
 export default router;
