@@ -2,7 +2,7 @@ import * as productService from '../services/productService.js';
 import { successResponse, errorResponse, paginatedResponse } from '../utils/response.js';
 import { HTTP_STATUS } from '../utils/constants.js';
 import { getPagination, getPaginationInfo } from '../utils/pagination.js';
-import { uploadToSupabase, deleteFromSupabase } from '../middlewares/uploadMiddleware.js';
+import { getStorageModule } from '../modules/storage/runtime.js';
 
 /**
  * Lấy danh sách sản phẩm (hỗ trợ phân trang, tìm kiếm, lọc theo khoảng giá, danh mục, trạng thái)
@@ -50,14 +50,14 @@ export const getProductById = async (req, res) => {
 };
 
 /**
- * Tạo sản phẩm mới (có hỗ trợ upload ảnh lên Supabase)
+ * Tạo sản phẩm mới (có hỗ trợ upload ảnh lên Storage Module)
  */
 export const createProduct = async (req, res) => {
     let imageUrl = null;
     try {
-        // Upload ảnh lên Supabase nếu có file gửi lên
+        // Upload ảnh lên Storage Module nếu có file gửi lên
         if (req.file) {
-            imageUrl = await uploadToSupabase(req.file, 'products');
+            imageUrl = await getStorageModule().upload(req.file, 'products');
         }
 
         const productData = {
@@ -72,7 +72,7 @@ export const createProduct = async (req, res) => {
         
         // Dọn dẹp ảnh vừa upload nếu lưu DB thất bại
         if (imageUrl) {
-            await deleteFromSupabase(imageUrl);
+            await getStorageModule().delete(imageUrl);
         }
 
         return errorResponse(
@@ -96,7 +96,7 @@ export const updateProduct = async (req, res) => {
 
         // Upload ảnh mới nếu có file gửi lên
         if (req.file) {
-            imageUrl = await uploadToSupabase(req.file, 'products');
+            imageUrl = await getStorageModule().upload(req.file, 'products');
         }
 
         const productData = {
@@ -111,7 +111,7 @@ export const updateProduct = async (req, res) => {
         
         // Dọn dẹp ảnh mới vừa upload nếu update DB thất bại
         if (imageUrl) {
-            await deleteFromSupabase(imageUrl);
+            await getStorageModule().delete(imageUrl);
         }
 
         return errorResponse(

@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { nonEmptyUpdate } from './commonValidation.js';
 
 export const createRoleSchema = Joi.object({
     name: Joi.string().trim().required().messages({
@@ -8,7 +9,7 @@ export const createRoleSchema = Joi.object({
     description: Joi.string().trim().optional()
 });
 
-export const updateRoleSchema = Joi.object({
+export const updateRoleSchema = nonEmptyUpdate(Joi.object({
     name: Joi.string().trim().optional(),
     description: Joi.string().trim().optional()
-});
+}));

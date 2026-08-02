@@ -1,3 +1,4 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
 
 /**
@@ -66,7 +67,7 @@ export const updateAddress = async (id, userId, data) => {
     });
 
     if (!address) {
-        throw { status: 404, message: 'Địa chỉ không tồn tại hoặc không thuộc quyền sở hữu của bạn.' };
+        throw errorForStatus(404, 'Địa chỉ không tồn tại hoặc không thuộc quyền sở hữu của bạn.');
     }
 
     // Nếu muốn đổi từ mặc định -> không mặc định, kiểm tra xem có địa chỉ khác không.
@@ -115,7 +116,7 @@ export const setDefaultAddress = async (id, userId) => {
     });
 
     if (!address) {
-        throw { status: 404, message: 'Địa chỉ không tồn tại hoặc không thuộc quyền sở hữu của bạn.' };
+        throw errorForStatus(404, 'Địa chỉ không tồn tại hoặc không thuộc quyền sở hữu của bạn.');
     }
 
     return await prisma.$transaction(async (tx) => {
@@ -142,7 +143,7 @@ export const deleteAddress = async (id, userId) => {
     });
 
     if (!address) {
-        throw { status: 404, message: 'Địa chỉ không tồn tại hoặc không thuộc quyền sở hữu của bạn.' };
+        throw errorForStatus(404, 'Địa chỉ không tồn tại hoặc không thuộc quyền sở hữu của bạn.');
     }
 
     // Nếu địa chỉ cần xóa đang là mặc định, kiểm tra xem có địa chỉ nào khác không
@@ -155,10 +156,7 @@ export const deleteAddress = async (id, userId) => {
         });
 
         if (otherAddressesCount > 0) {
-            throw { 
-                status: 400, 
-                message: 'Vui lòng đặt một địa chỉ khác làm mặc định trước khi xóa địa chỉ mặc định hiện tại.' 
-            };
+            throw errorForStatus(400, 'Vui lòng đặt một địa chỉ khác làm mặc định trước khi xóa địa chỉ mặc định hiện tại.');
         }
     }
 

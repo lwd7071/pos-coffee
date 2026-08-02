@@ -33,6 +33,7 @@ model User {
   orderStatusHistory OrderStatusHistory[] @relation("UpdatedByUser")
   ordersAsCustomer   Order[]              @relation("CustomerOrders")
   ordersAsStaff      Order[]              @relation("StaffOrders")
+  reviewsAsCustomer  Review[]             @relation("CustomerReviews")
   stockAdjustments   StockAdjustment[]
   stockImports       StockImport[]
   roles              UserRole[]
@@ -72,6 +73,8 @@ model Address {
 model Table {
   id        Int               @id @default(autoincrement())
   tableName String            @unique @map("table_name") @db.VarChar(50)
+  zone      String?           @default("Khu vực chính") @db.VarChar(50)
+  capacity  Int               @default(4)
   status    table_status_enum @default(AVAILABLE)
   createdAt DateTime?         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -141,38 +144,60 @@ model CouponUsage {
   order    Order     @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_coupon_usages_order")
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_coupon_usages_user")
 
+  @@unique([couponId, userId], map: "uq_coupon_usages_customer")
+  @@unique([orderId], map: "uq_coupon_usages_order")
   @@map("coupon_usages")
 }
 
 model Order {
-  id                 Int                  @id @default(autoincrement())
-  orderCode          String               @unique @map("order_code") @db.VarChar(50)
-  customerId         Int?                 @map("customer_id")
-  orderType          order_type_enum      @map("order_type")
-  status             order_status_enum    @default(PENDING)
-  subtotal           Decimal              @db.Decimal(10, 2)
-  discountAmount     Decimal              @default(0.00) @map("discount_amount") @db.Decimal(10, 2)
-  total              Decimal              @db.Decimal(10, 2)
-  couponId           Int?                 @map("coupon_id")
-  staffId            Int?                 @map("staff_id")
-  tableId            Int?                 @map("table_id")
-  addressId          Int?                 @map("address_id")
-  createdAt          DateTime?            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 Int                    @id @default(autoincrement())
+  orderCode          String                 @unique @map("order_code") @db.VarChar(50)
+  customerId         Int?                   @map("customer_id")
+  orderType          order_type_enum        @map("order_type")
+  fulfillmentType    fulfillment_type_enum? @map("fulfillment_type")
+  status             order_status_enum      @default(PENDING)
+  subtotal           Decimal                @db.Decimal(10, 2)
+  discountAmount     Decimal                @default(0.00) @map("discount_amount") @db.Decimal(10, 2)
+  total              Decimal                @db.Decimal(10, 2)
+  couponId           Int?                   @map("coupon_id")
+  staffId            Int?                   @map("staff_id")
+  tableId            Int?                   @map("table_id")
+  addressId          Int?                   @map("address_id")
+  createdAt          DateTime?              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime?              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   cashTransactions   CashTransaction[]
   couponUsages       CouponUsage[]
   orderItems         OrderItem[]
   orderStatusHistory OrderStatusHistory[]
-  address            Address?             @relation(fields: [addressId], references: [id], onUpdate: NoAction, map: "fk_orders_address")
-  coupon             Coupon?              @relation(fields: [couponId], references: [id], onUpdate: NoAction, map: "fk_orders_coupon")
-  customer           User?                @relation("CustomerOrders", fields: [customerId], references: [id], onUpdate: NoAction, map: "fk_orders_customer")
-  staff              User?                @relation("StaffOrders", fields: [staffId], references: [id], onUpdate: NoAction, map: "fk_orders_staff")
-  table              Table?               @relation(fields: [tableId], references: [id], onUpdate: NoAction, map: "fk_orders_table")
+  address            Address?               @relation(fields: [addressId], references: [id], onUpdate: NoAction, map: "fk_orders_address")
+  coupon             Coupon?                @relation(fields: [couponId], references: [id], onUpdate: NoAction, map: "fk_orders_coupon")
+  customer           User?                  @relation("CustomerOrders", fields: [customerId], references: [id], onUpdate: NoAction, map: "fk_orders_customer")
+  staff              User?                  @relation("StaffOrders", fields: [staffId], references: [id], onUpdate: NoAction, map: "fk_orders_staff")
+  table              Table?                 @relation(fields: [tableId], references: [id], onUpdate: NoAction, map: "fk_orders_table")
   payments           Payment[]
+  review             Review?
 
   @@index([createdAt], map: "idx_orders_created_at")
   @@index([orderCode], map: "idx_orders_order_code")
+  @@index([customerId, createdAt], map: "idx_orders_customer_created_at")
+  @@index([status, createdAt], map: "idx_orders_status_created_at")
+  @@index([orderType, status, createdAt], map: "idx_orders_type_status_created_at")
   @@map("orders")
+}
+
+model Review {
+  id           Int          @id @default(autoincrement())
+  orderId      Int          @unique(map: "uq_reviews_order") @map("order_id")
+  customerId   Int          @map("customer_id")
+  rating       ReviewRating
+  comment      String?
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_reviews_order")
+  customer     User         @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_reviews_customer")
+
+  @@index([rating, createdAt], map: "idx_reviews_rating_created_at")
+  @@index([createdAt], map: "idx_reviews_created_at")
+  @@map("reviews")
 }
 
 model OrderItem {
@@ -189,18 +214,21 @@ model OrderItem {
 }
 
 model Payment {
-  id              Int                 @id @default(autoincrement())
-  orderId         Int                 @map("order_id")
-  method          payment_method_enum
-  amount          Decimal             @db.Decimal(10, 2)
-  status          payment_status_enum @default(PENDING)
-  transactionCode String?             @map("transaction_code") @db.VarChar(100)
-  paidAt          DateTime?           @map("paid_at") @db.Timestamptz(6)
-  createdAt       DateTime?           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime?           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  order           Order               @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_payments_order")
-  transactions    PaymentTransaction[]
+  id               Int                 @id @default(autoincrement())
+  orderId          Int                 @map("order_id")
+  paymentAccountId Int?                @map("payment_account_id")
+  method           payment_method_enum
+  amount           Decimal             @db.Decimal(10, 2)
+  status           payment_status_enum @default(PENDING)
+  transactionCode  String?             @map("transaction_code") @db.VarChar(100)
+  paidAt           DateTime?           @map("paid_at") @db.Timestamptz(6)
+  createdAt        DateTime?           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime?           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  order            Order               @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_payments_order")
+  paymentAccount   PaymentAccount?     @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_payments_payment_account")
 
+  @@unique([orderId], map: "uq_payments_order")
+  @@index([orderId, status], map: "idx_payments_order_status")
   @@map("payments")
 }
 
@@ -214,10 +242,10 @@ model PaymentAccount {
   isActive      Boolean             @default(true) @map("is_active")
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  payments      Payment[]
 
   @@map("payment_accounts")
 }
-
 
 model OrderStatusHistory {
   id        Int                @id @default(autoincrement())
@@ -256,6 +284,7 @@ model CashTransaction {
   order             Order?                    @relation(fields: [orderId], references: [id], onUpdate: NoAction, map: "fk_cash_transactions_order")
   user              User?                     @relation(fields: [createdBy], references: [id], onUpdate: NoAction, map: "fk_cash_transactions_user")
 
+  @@unique([orderId, type, referenceType], map: "uq_cash_order_effect")
   @@index([createdAt], map: "idx_cash_transactions_created_at")
   @@map("cash_transactions")
 }
@@ -331,6 +360,11 @@ enum order_type_enum {
   ONLINE
 }
 
+enum fulfillment_type_enum {
+  DELIVERY
+  TAKEAWAY
+}
+
 enum payment_method_enum {
   CASH
   MOMO
@@ -353,6 +387,7 @@ enum product_status {
 enum table_status_enum {
   AVAILABLE
   OCCUPIED
+  RESERVED
 }
 
 enum transaction_ref_type_enum {
@@ -371,29 +406,10 @@ enum user_status {
   INACTIVE
 }
 
-model PaymentTransaction {
-  id              Int      @id @default(autoincrement())
-  paymentId       Int?     @map("payment_id")
-  momoOrderId     String   @unique @map("momo_order_id")
-  requestId       String   @unique @map("request_id")
-  transId         String?  @unique @map("trans_id")
-  amount          Decimal  @db.Decimal(10, 2)
-  payType         String?  @map("pay_type")
-  requestType     String   @map("request_type")
-  direction       String   @map("direction")
-  endpoint        String?  @map("endpoint")
-  resultCode      Int?     @map("result_code")
-  message         String?
-  signature       String?
-  signatureValid  Boolean? @map("signature_valid")
-  errorMessage    String?  @map("error_message")
-  rawPayload      Json?    @map("raw_payload")
-  processedAt     DateTime? @map("processed_at")
-  createdAt       DateTime @default(now()) @map("created_at")
+enum ReviewRating {
+  SATISFIED
+  NEUTRAL
+  UNSATISFIED
 
-  payment         Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
-
-  @@index([momoOrderId])
-  @@index([transId])
-  @@map("payment_transactions")
+  @@map("review_rating_enum")
 }

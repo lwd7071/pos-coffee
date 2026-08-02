@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { nonEmptyUpdate } from './commonValidation.js';
 
 export const createCouponSchema = Joi.object({
     code: Joi.string().trim().max(50).uppercase().required().messages({
@@ -35,7 +36,7 @@ export const createCouponSchema = Joi.object({
     active: Joi.boolean().default(true)
 });
 
-export const updateCouponSchema = Joi.object({
+export const updateCouponSchema = nonEmptyUpdate(Joi.object({
     code: Joi.string().trim().max(50).uppercase().optional().messages({
         'string.empty': 'Mã coupon không được để trống nếu cung cấp.',
         'string.max': 'Mã coupon không được vượt quá 50 ký tự.'
@@ -63,7 +64,7 @@ export const updateCouponSchema = Joi.object({
         'date.greater': 'Ngày kết thúc phải lớn hơn ngày bắt đầu.'
     }),
     active: Joi.boolean().optional()
-});
+}));
 
 export const validateCouponSchema = Joi.object({
     code: Joi.string().trim().uppercase().required().messages({

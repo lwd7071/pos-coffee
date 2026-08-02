@@ -80,7 +80,7 @@ export const getTodayOverview = async () => {
     };
 
     orderGroups.forEach(item => {
-        if (orders.hasOwnProperty(item.status)) {
+        if (Object.prototype.hasOwnProperty.call(orders, item.status)) {
             orders[item.status] = item._count.id;
         }
     });
@@ -252,7 +252,7 @@ export const getOrderStats = async (startDate, endDate) => {
         const count = group._count.id;
         totalOrders += count;
 
-        if (ordersByStatus.hasOwnProperty(group.status)) {
+        if (Object.prototype.hasOwnProperty.call(ordersByStatus, group.status)) {
             ordersByStatus[group.status] = count;
         }
 

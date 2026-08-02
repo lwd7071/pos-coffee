@@ -1,28 +1,62 @@
 import { HTTP_STATUS } from './constants.js';
 
-// Trả về response thành công
-export const successResponse = (res, data, message = 'Thành công', statusCode = HTTP_STATUS.OK) => {
+const ERROR_CODES_BY_STATUS = {
+    400: 'BAD_REQUEST',
+    401: 'UNAUTHORIZED',
+    403: 'FORBIDDEN',
+    404: 'NOT_FOUND',
+    409: 'CONFLICT',
+    500: 'INTERNAL_SERVER_ERROR',
+};
+
+const defaultError = (statusCode, message) => ({
+    code: ERROR_CODES_BY_STATUS[statusCode] || 'REQUEST_ERROR',
+    field: null,
+    message,
+});
+
+export const successResponse = (
+    res,
+    data,
+    message = 'Thành công',
+    statusCode = HTTP_STATUS.OK,
+    meta = null
+) => {
     return res.status(statusCode).json({
         success: true,
         message,
-        data,
+        data: data ?? null,
+        errors: null,
+        meta,
     });
 };
 
-// Trả về response lỗi
-export const errorResponse = (res, message = 'Lỗi server', statusCode = HTTP_STATUS.BAD_REQUEST) => {
+export const errorResponse = (
+    res,
+    message = 'Lỗi server',
+    statusCode = HTTP_STATUS.BAD_REQUEST,
+    errors = null
+) => {
     return res.status(statusCode).json({
         success: false,
         message,
+        data: null,
+        errors: errors ?? [defaultError(statusCode, message)],
+        meta: null,
     });
 };
 
-// Trả về response có pagination
-export const paginatedResponse = (res, data, pagination, message = 'Thành công') => {
-    return res.status(HTTP_STATUS.OK).json({
-        success: true,
-        message,
+export const paginatedResponse = (
+    res,
+    data,
+    pagination,
+    message = 'Thành công'
+) => {
+    return successResponse(
+        res,
         data,
-        pagination,
-    });
+        message,
+        HTTP_STATUS.OK,
+        { pagination }
+    );
 };

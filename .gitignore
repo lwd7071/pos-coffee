@@ -1,2 +1,36 @@
-docs/
+# Dependencies and generated output
+**/node_modules/
+**/dist/
+**/build/
+**/coverage/
+**/logs/
+*.log
+
+# Local secrets (keep examples)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local tooling
 .codegraph/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+**/tmp/
+**/temp/
+
+# Investigation artifacts
+/*.png
+scratch/
+**/scratch/
+**/check_db.js
+
+# Personal agent/editor state
+/.agents/
+/.vscode/
+
+# One-off database/debug artifacts
+**/test_db.cjs
+/.task*.patch

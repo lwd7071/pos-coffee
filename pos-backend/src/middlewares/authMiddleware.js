@@ -1,96 +1,47 @@
-import jwt from 'jsonwebtoken';
-import prisma from '../config/prisma.js';
+import { getAccessPolicy } from '../modules/accessPolicy/index.js';
 import { errorResponse } from '../utils/response.js';
 import { HTTP_STATUS } from '../utils/constants.js';
+import { consumeAuthenticatedTraffic } from './authRateLimit.js';
 
-/**
- * Middleware xác thực người dùng qua JWT (Access Token)
- */
 export const protect = async (req, res, next) => {
     try {
-        let token;
+        const authorization = req.headers.authorization;
+        const token = authorization?.startsWith('Bearer ')
+            ? authorization.slice(7)
+            : null;
+        const identity = await getAccessPolicy().authenticate(token);
 
-        // Lấy token từ Header Authorization (Bearer <token>)
-        if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-            token = req.headers.authorization.split(' ')[1];
-        }
-
-        // Nếu không có token
-        if (!token) {
-            return errorResponse(
-                res,
-                'Vui lòng đăng nhập để thực hiện hành động này.',
-                HTTP_STATUS.UNAUTHORIZED
-            );
-        }
-
-        // Giải mã và xác thực token
-        let decoded;
         try {
-            decoded = jwt.verify(token, process.env.JWT_SECRET);
-        } catch (err) {
-            if (err.name === 'TokenExpiredError') {
-                return errorResponse(
-                    res,
-                    'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
-                    HTTP_STATUS.UNAUTHORIZED
-                );
+            const rateLimit = await consumeAuthenticatedTraffic(identity.id);
+            res.setHeader('X-RateLimit-Remaining', String(rateLimit.remaining));
+        } catch (error) {
+            if (error.retryAfterSeconds) {
+                res.setHeader('Retry-After', String(error.retryAfterSeconds));
             }
             return errorResponse(
                 res,
-                'Mã xác thực không hợp lệ.',
-                HTTP_STATUS.UNAUTHORIZED
+                error.message,
+                error.status || HTTP_STATUS.SERVICE_UNAVAILABLE,
+                [{ code: error.code, field: null, message: error.message }]
             );
         }
 
-        // Truy vấn thông tin user kèm theo các Role liên quan từ DB
-        const user = await prisma.user.findFirst({
-            where: {
-                id: decoded.userId,
-                deletedAt: null // Loại trừ tài khoản đã bị xóa mềm
-            },
-            include: {
-                roles: {
-                    include: {
-                        role: true
-                    }
-                }
-            }
-        });
-
-        // Nếu user không tồn tại
-        if (!user) {
-            return errorResponse(
-                res,
-                'Tài khoản không tồn tại hoặc đã bị xóa.',
-                HTTP_STATUS.UNAUTHORIZED
-            );
-        }
-
-        // Nếu tài khoản đã bị khóa (INACTIVE)
-        if (user.status !== 'ACTIVE') {
-            return errorResponse(
-                res,
-                'Tài khoản của bạn đã bị khóa.',
-                HTTP_STATUS.UNAUTHORIZED
-            );
-        }
-
-        // Đính kèm thông tin user và danh sách các role (rút gọn thành mảng string) vào req.user
-        req.user = {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            phone: user.phone,
-            roles: user.roles.map(userRole => userRole.role.name) // Ví dụ: ['ADMIN', 'STAFF']
-        };
-
+        req.user = identity;
         next();
     } catch (error) {
-        console.error('Lỗi xác thực token:', error);
+        if (error.status === HTTP_STATUS.UNAUTHORIZED) {
+            return errorResponse(
+                res,
+                error.message,
+                HTTP_STATUS.UNAUTHORIZED,
+                [{ code: error.code, field: null, message: error.message }]
+            );
+        }
+
+        console.error('Access policy authentication failed:', error);
         return errorResponse(
             res,
-            'Có lỗi xảy ra trong quá trình xác thực.',
+            'Authentication could not be completed.',
             HTTP_STATUS.INTERNAL_SERVER_ERROR
         );
     }

@@ -71,14 +71,14 @@ describe('couponService', () => {
       prisma.coupon.findFirst.mockResolvedValue(null);
 
       await expect(couponService.validateCoupon('INVALID', 1, 100000))
-        .rejects.toEqual({ status: 404, message: 'Mã giảm giá không tồn tại.' });
+        .rejects.toMatchObject({ status: 404, message: 'Mã giảm giá không tồn tại.' });
     });
 
     it('should throw 400 if coupon is not active', async () => {
       prisma.coupon.findFirst.mockResolvedValue({ ...mockActiveCoupon, active: false });
 
       await expect(couponService.validateCoupon('PROMO10', 1, 100000))
-        .rejects.toEqual({ status: 400, message: 'Mã giảm giá đã ngưng hoạt động.' });
+        .rejects.toMatchObject({ status: 400, message: 'Mã giảm giá đã ngưng hoạt động.' });
     });
 
     it('should throw 400 if expired', async () => {
@@ -88,14 +88,14 @@ describe('couponService', () => {
       });
 
       await expect(couponService.validateCoupon('PROMO10', 1, 100000))
-        .rejects.toEqual({ status: 400, message: 'Mã giảm giá đã hết hạn sử dụng.' });
+        .rejects.toMatchObject({ status: 400, message: 'Mã giảm giá đã hết hạn sử dụng.' });
     });
 
     it('should throw 400 if subtotal is below minOrderValue', async () => {
       prisma.coupon.findFirst.mockResolvedValue(mockActiveCoupon);
 
       await expect(couponService.validateCoupon('PROMO10', 1, 40000))
-        .rejects.toEqual({
+        .rejects.toMatchObject({
           status: 400,
           message: 'Giá trị đơn hàng chưa đạt mức tối thiểu 50.000đ để sử dụng mã này.'
         });
@@ -109,7 +109,7 @@ describe('couponService', () => {
       });
 
       await expect(couponService.validateCoupon('PROMO10', 1, 100000))
-        .rejects.toEqual({ status: 400, message: 'Mã giảm giá đã hết lượt sử dụng trên hệ thống.' });
+        .rejects.toMatchObject({ status: 400, message: 'Mã giảm giá đã hết lượt sử dụng trên hệ thống.' });
     });
 
     it('should throw 400 if user has already used the coupon', async () => {
@@ -117,7 +117,7 @@ describe('couponService', () => {
       prisma.couponUsage.findFirst.mockResolvedValue({ id: 1 }); // User already has a usage row
 
       await expect(couponService.validateCoupon('PROMO10', 1, 100000))
-        .rejects.toEqual({ status: 400, message: 'Bạn đã sử dụng mã giảm giá này cho một đơn hàng trước đó.' });
+        .rejects.toMatchObject({ status: 400, message: 'Bạn đã sử dụng mã giảm giá này cho một đơn hàng trước đó.' });
     });
   });
 
@@ -127,7 +127,7 @@ describe('couponService', () => {
       prisma.order.count.mockResolvedValue(2);
 
       await expect(couponService.deleteCoupon(1))
-        .rejects.toEqual({
+        .rejects.toMatchObject({
           status: 400,
           message: 'Không thể xóa mã giảm giá này vì vẫn còn đơn hàng chưa hoàn thành đang sử dụng.'
         });

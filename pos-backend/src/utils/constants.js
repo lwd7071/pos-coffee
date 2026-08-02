@@ -12,7 +12,10 @@ export const HTTP_STATUS = {
     INTERNAL_SERVER_ERROR: 500,
 };
 
-// Roles
+// Vai trò người dùng trong hệ thống (Roles)
+// - ADMIN: Quản trị viên toàn quyền hệ thống (toàn bộ CRUD master data và báo cáo)
+// - STAFF: Nhân viên thu ngân/phục vụ tại quán (tạo/xử lý đơn hàng, đổi trạng thái bàn, nhập kho)
+// - USER: Khách hàng mua hàng trực tuyến (tự đăng ký công khai, chỉ xem/quản lý đơn của chính mình)
 export const ROLES = {
     ADMIN: 'ADMIN',
     STAFF: 'STAFF',
@@ -30,9 +33,9 @@ export const ORDER_STATUS = {
 // Payment Method
 export const PAYMENT_METHOD = {
     CASH: 'CASH',
+    BANKING: 'BANKING',
     MOMO: 'MOMO',
     VNPAY: 'VNPAY',
-    BANKING: 'BANKING',
 };
 
 // Payment Status

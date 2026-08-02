@@ -1,13 +1,12 @@
+import { getAccessPolicy } from '../modules/accessPolicy/index.js';
+
 /**
- * Đăng ký các sự kiện Socket.IO lắng nghe từ client
- * @param {Object} io - Socket.IO Server Instance
+ * Registers authenticated socket membership. The server currently exposes
+ * server-push delivery only; there are no client subscription commands.
  */
-export default (io) => {
-    io.on('connection', (socket) => {
-        console.log(`Client connected: ${socket.id}`);
-        
-        socket.on('disconnect', () => {
-            console.log(`Client disconnected: ${socket.id}`);
-        });
+export default io => {
+    io.on('connection', socket => {
+        const rooms = getAccessPolicy().roomsFor(socket.data.identity);
+        rooms.forEach(room => socket.join(room));
     });
 };

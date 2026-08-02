@@ -17,19 +17,44 @@ export const createOrderSchema = Joi.object({
         'any.required': 'Loại đơn hàng không được để trống.',
         'any.only': 'Loại đơn hàng chỉ có thể là IN_STORE hoặc ONLINE.'
     }),
-    tableId: Joi.number().integer().positive().allow(null).optional().messages({
-        'number.base': 'ID bàn ăn phải là số nguyên.'
+    fulfillmentType: Joi.when('orderType', {
+        is: 'ONLINE',
+        then: Joi.string().valid('DELIVERY', 'TAKEAWAY').required().messages({
+            'any.required': 'Đơn hàng ONLINE bắt buộc phải có hình thức nhận hàng.',
+            'any.only': 'Hình thức nhận hàng chỉ có thể là DELIVERY hoặc TAKEAWAY.'
+        }),
+        otherwise: Joi.forbidden().messages({
+            'any.unknown': 'Đơn hàng IN_STORE không được có hình thức DELIVERY hoặc TAKEAWAY.'
+        })
     }),
-    addressId: Joi.number().integer().positive().allow(null).optional().messages({
-        'number.base': 'ID địa chỉ nhận hàng phải là số nguyên.'
+    tableId: Joi.when('orderType', {
+        is: 'ONLINE',
+        then: Joi.forbidden().messages({
+            'any.unknown': 'Đơn hàng ONLINE không được gán bàn.'
+        }),
+        otherwise: Joi.number().integer().positive().allow(null).optional().messages({
+            'number.base': 'ID bàn ăn phải là số nguyên.'
+        })
+    }),
+    addressId: Joi.when('fulfillmentType', {
+        is: 'DELIVERY',
+        then: Joi.number().integer().positive().required().messages({
+            'any.required': 'DELIVERY bắt buộc phải có địa chỉ giao hàng.',
+            'number.base': 'ID địa chỉ nhận hàng phải là số nguyên.'
+        }),
+        otherwise: Joi.forbidden().messages({
+            'any.unknown': 'Chỉ đơn hàng DELIVERY mới được có địa chỉ giao hàng.'
+        })
     }),
     customerId: Joi.number().integer().positive().allow(null).optional().messages({
         'number.base': 'ID khách hàng phải là số nguyên.'
     }),
     couponCode: Joi.string().trim().uppercase().allow('', null).optional(),
-    paymentMethod: Joi.string().valid('CASH', 'MOMO', 'VNPAY', 'BANKING').required().messages({
-        'any.required': 'Phương thức thanh toán không được để trống.',
-        'any.only': 'Phương thức thanh toán chỉ có thể là CASH, MOMO, VNPAY hoặc BANKING.'
+    paymentMethod: Joi.string().valid('CASH', 'BANKING', 'MOMO', 'VNPAY').required(),
+    paymentAccountId: Joi.when('paymentMethod', {
+        is: 'CASH',
+        then: Joi.forbidden(),
+        otherwise: Joi.number().integer().positive().required()
     }),
     items: Joi.array().items(orderItemSchema).min(1).required().messages({
         'any.required': 'Danh sách sản phẩm mua không được để trống.',

@@ -1,3 +1,4 @@
+import { errorForStatus } from '../errors/AppError.js';
 import prisma from '../config/prisma.js';
 
 /**
@@ -27,7 +28,7 @@ export const createRole = async (data) => {
     });
 
     if (existingRole) {
-        throw { status: 409, message: `Role "${data.name}" đã tồn tại.` };
+        throw errorForStatus(409, `Role "${data.name}" đã tồn tại.`);
     }
 
     const role = await prisma.role.create({
@@ -50,7 +51,7 @@ export const updateRole = async (id, data) => {
     const role = await prisma.role.findUnique({ where: { id } });
 
     if (!role) {
-        throw { status: 404, message: 'Role không tồn tại.' };
+        throw errorForStatus(404, 'Role không tồn tại.');
     }
 
     // Nếu đổi tên, kiểm tra tên mới có trùng không
@@ -60,7 +61,7 @@ export const updateRole = async (id, data) => {
         });
 
         if (duplicateName) {
-            throw { status: 409, message: `Role "${data.name}" đã tồn tại.` };
+            throw errorForStatus(409, `Role "${data.name}" đã tồn tại.`);
         }
     }
 

@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as stockService from '../src/services/stockService.js';
 import prisma from '../src/config/prisma.js';
 
-const { mockFindUnique, mockUpdateIngredient, mockCreateStockImport, mockCreateStockAdjustment } = vi.hoisted(() => ({
+const { mockFindUnique, mockUpdateIngredient, mockUpdateManyIngredient, mockCreateStockImport, mockCreateStockAdjustment } = vi.hoisted(() => ({
   mockFindUnique: vi.fn(),
   mockUpdateIngredient: vi.fn(async (args) => ({ id: 1, ...args.data })),
+  mockUpdateManyIngredient: vi.fn(async () => ({ count: 1 })),
   mockCreateStockImport: vi.fn(async (args) => ({ id: 1, ...args.data })),
   mockCreateStockAdjustment: vi.fn(async (args) => ({ id: 1, ...args.data })),
 }));
@@ -16,6 +17,7 @@ vi.mock('../src/config/prisma.js', () => ({
         ingredient: {
           findUnique: mockFindUnique,
           update: mockUpdateIngredient,
+          updateMany: mockUpdateManyIngredient,
         },
         stockImport: {
           create: mockCreateStockImport,
@@ -71,7 +73,7 @@ describe('stockService', () => {
 
       const data = { ingredientId: 999, quantity: 5, costPerUnit: 15000 };
       await expect(stockService.createStockImport(2, data))
-        .rejects.toEqual({ status: 404, message: 'Nguyên liệu không tồn tại.' });
+        .rejects.toMatchObject({ status: 404, message: 'Nguyên liệu không tồn tại.' });
     });
   });
 
@@ -92,6 +94,7 @@ describe('stockService', () => {
 
     it('should adjust stock successfully with negative delta', async () => {
       mockFindUnique.mockResolvedValue({ id: 1, name: 'Sữa tươi', currentStock: 10, deletedAt: null });
+      mockUpdateManyIngredient.mockResolvedValue({ count: 1 });
 
       const data = {
         ingredientId: 1,
@@ -106,6 +109,7 @@ describe('stockService', () => {
 
     it('should throw 400 if adjustment causes negative currentStock', async () => {
       mockFindUnique.mockResolvedValue({ id: 1, name: 'Sữa tươi', currentStock: 4, deletedAt: null });
+      mockUpdateManyIngredient.mockResolvedValueOnce({ count: 0 });
 
       const data = {
         ingredientId: 1,
@@ -114,9 +118,9 @@ describe('stockService', () => {
       };
 
       await expect(stockService.createStockAdjustment(2, data))
-        .rejects.toEqual({
+        .rejects.toMatchObject({
           status: 400,
-          message: 'Số lượng điều chỉnh vượt quá lượng tồn kho hiện tại (Tồn kho hiện tại: 4).'
+          message: 'Không đủ tồn kho để điều chỉnh giảm.'
         });
     });
   });

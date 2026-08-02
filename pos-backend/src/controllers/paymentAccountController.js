@@ -1,5 +1,5 @@
 import * as paymentAccountService from '../services/paymentAccountService.js';
-import { uploadToSupabase, deleteFromSupabase } from '../middlewares/uploadMiddleware.js';
+import { getStorageModule } from '../modules/storage/runtime.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { HTTP_STATUS } from '../utils/constants.js';
 
@@ -16,8 +16,8 @@ export const getPaymentAccounts = async (req, res) => {
 export const getActivePaymentAccount = async (req, res) => {
   try {
     const { type } = req.query;
-    const account = await paymentAccountService.getActivePaymentAccount(type);
-    return successResponse(res, account, 'Lấy tài khoản nhận tiền active thành công.');
+    const accounts = await paymentAccountService.getActivePaymentAccounts(type);
+    return successResponse(res, accounts, 'Lấy tài khoản nhận tiền active thành công.');
   } catch (error) {
     console.error('Lỗi getActivePaymentAccount controller:', error);
     return errorResponse(res, error.message || 'Lỗi hệ thống khi lấy tài khoản active.', error.status || HTTP_STATUS.INTERNAL_SERVER_ERROR);
@@ -28,7 +28,7 @@ export const createPaymentAccount = async (req, res) => {
   let qrImageUrl = null;
   try {
     if (req.file) {
-      qrImageUrl = await uploadToSupabase(req.file, 'qr-codes');
+      qrImageUrl = await getStorageModule().upload(req.file, 'qr-codes');
     }
 
     const payload = {
@@ -41,7 +41,7 @@ export const createPaymentAccount = async (req, res) => {
   } catch (error) {
     console.error('Lỗi createPaymentAccount controller:', error);
     if (qrImageUrl) {
-      await deleteFromSupabase(qrImageUrl);
+      await getStorageModule().delete(qrImageUrl);
     }
     return errorResponse(res, error.message || 'Lỗi hệ thống khi tạo tài khoản.', error.status || HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
@@ -56,7 +56,7 @@ export const updatePaymentAccount = async (req, res) => {
     }
 
     if (req.file) {
-      qrImageUrl = await uploadToSupabase(req.file, 'qr-codes');
+      qrImageUrl = await getStorageModule().upload(req.file, 'qr-codes');
     }
 
     const payload = {
@@ -69,7 +69,7 @@ export const updatePaymentAccount = async (req, res) => {
   } catch (error) {
     console.error('Lỗi updatePaymentAccount controller:', error);
     if (qrImageUrl) {
-      await deleteFromSupabase(qrImageUrl);
+      await getStorageModule().delete(qrImageUrl);
     }
     return errorResponse(res, error.message || 'Lỗi hệ thống khi cập nhật tài khoản.', error.status || HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }

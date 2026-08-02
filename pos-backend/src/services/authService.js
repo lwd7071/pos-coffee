@@ -1,11 +1,13 @@
-import jwt from 'jsonwebtoken';
+import { errorForStatus } from '../errors/AppError.js';
 import bcrypt from 'bcrypt';
 import prisma from '../config/prisma.js';
 import { ROLES } from '../utils/constants.js';
+import { getAuthSessionModule } from '../modules/authSession/runtime.js';
 
 /**
- * Đăng ký tài khoản mới (Bootstrap Admin cho tài khoản đầu tiên)
- * @param {Object} data - { name, email, password, phone }
+ * Đăng ký tài khoản công khai mới cho khách hàng (role USER).
+ * Mọi tài khoản đăng ký qua luồng công khai đều được gán role USER.
+ * @param {Object} data - Dữ liệu đăng ký { name, email, password, phone }
  */
 export const register = async (data) => {
     const { name, email, password, phone } = data;
@@ -16,19 +18,14 @@ export const register = async (data) => {
     });
 
     if (existingUser) {
-        throw { status: 400, message: 'Email đã được sử dụng.' };
+        throw errorForStatus(400, 'Email đã được sử dụng.');
     }
 
     // Mã hóa mật khẩu
     const passwordHash = await bcrypt.hash(password, 10);
 
-    // Kiểm tra số lượng user hiện có để xác định vai trò
-    const userCount = await prisma.user.count({
-        where: { deletedAt: null }
-    });
-
-    // Xác định role cần gán
-    const targetRoleName = userCount === 0 ? ROLES.ADMIN : ROLES.USER;
+    // Đăng ký công khai chỉ được phép tạo tài khoản khách hàng
+    const targetRoleName = ROLES.USER;
     let targetRole = await prisma.role.findUnique({
         where: { name: targetRoleName }
     });
@@ -40,14 +37,12 @@ export const register = async (data) => {
             update: {},
             create: {
                 name: targetRoleName,
-                description: targetRoleName === ROLES.ADMIN 
-                    ? 'Quản trị viên toàn quyền hệ thống' 
-                    : 'Khách hàng mua hàng trực tuyến'
+                description: 'Khách hàng mua hàng trực tuyến'
             }
         });
     }
 
-    // Tạo User mới và gán role tương ứng
+    // Tạo User mới và gán role USER
     const user = await prisma.user.create({
         data: {
             name,
@@ -69,7 +64,8 @@ export const register = async (data) => {
         }
     });
 
-    const { passwordHash: _, ...userWithoutPassword } = user;
+    const userWithoutPassword = { ...user };
+    delete userWithoutPassword.passwordHash;
     return {
         ...userWithoutPassword,
         roles: user.roles.map(ur => ur.role.name)
@@ -98,35 +94,24 @@ export const login = async (email, password) => {
     });
 
     if (!user) {
-        throw { status: 401, message: 'Email hoặc mật khẩu không chính xác.' };
+        throw errorForStatus(401, 'Email hoặc mật khẩu không chính xác.');
     }
 
     // Kiểm tra mật khẩu
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
-        throw { status: 401, message: 'Email hoặc mật khẩu không chính xác.' };
+        throw errorForStatus(401, 'Email hoặc mật khẩu không chính xác.');
     }
 
     // Kiểm tra trạng thái tài khoản
     if (user.status !== 'ACTIVE') {
-        throw { status: 403, message: 'Tài khoản của bạn đã bị khóa.' };
+        throw errorForStatus(403, 'Tài khoản của bạn đã bị khóa.');
     }
 
-    // Tạo Access Token
-    const accessToken = jwt.sign(
-        { userId: user.id },
-        process.env.JWT_SECRET,
-        { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
-    );
+    const { accessToken, refreshToken } = await getAuthSessionModule().issue(user.id);
 
-    // Tạo Refresh Token
-    const refreshToken = jwt.sign(
-        { userId: user.id },
-        process.env.JWT_REFRESH_SECRET,
-        { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d' }
-    );
-
-    const { passwordHash: _, ...userWithoutPassword } = user;
+    const userWithoutPassword = { ...user };
+    delete userWithoutPassword.passwordHash;
     return {
         user: {
             ...userWithoutPassword,
@@ -141,52 +126,26 @@ export const login = async (email, password) => {
  * Tạo Access Token mới bằng Refresh Token
  * @param {string} token - Refresh Token
  */
-export const refreshToken = async (token) => {
-    try {
-        const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
-        
-        // Tìm user và kiểm tra hoạt động
-        const user = await prisma.user.findFirst({
-            where: {
-                id: decoded.userId,
-                deletedAt: null
-            }
-        });
+export const refreshToken = async token => {
+    const sessions = getAuthSessionModule();
+    const rotation = await sessions.rotate(token);
+    const user = await prisma.user.findFirst({
+        where: { id: rotation.userId, deletedAt: null }
+    });
 
-        if (!user) {
-            throw { status: 401, message: 'Tài khoản không tồn tại hoặc đã bị xóa.' };
-        }
-
-        if (user.status !== 'ACTIVE') {
-            throw { status: 403, message: 'Tài khoản của bạn đã bị khóa.' };
-        }
-
-        // Tạo Access Token mới
-        const accessToken = jwt.sign(
-            { userId: user.id },
-            process.env.JWT_SECRET,
-            { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
-        );
-
-        return { accessToken };
-    } catch (error) {
-        // Nếu là error từ service (có status) → throw lại nguyên vẹn
-        if (error.status) {
-            throw error;
-        }
-        if (error.name === 'TokenExpiredError') {
-            throw { status: 401, message: 'Refresh Token đã hết hạn, vui lòng đăng nhập lại.' };
-        }
-        throw { status: 401, message: 'Refresh Token không hợp lệ.' };
+    if (!user || user.status !== 'ACTIVE') {
+        await sessions.revoke(rotation.refreshToken);
+        throw errorForStatus(401, 'Tài khoản không tồn tại hoặc đã bị khóa.');
     }
+
+    return rotation;
 };
 
 /**
  * Đăng xuất tài khoản
  */
-export const logout = async () => {
-    // Với cơ chế JWT stateless, client chỉ cần tự xóa token ở phía client.
-    // Trả về kết quả thành công.
+export const logout = async refreshToken => {
+    if (refreshToken) await getAuthSessionModule().revoke(refreshToken);
     return { message: 'Đăng xuất thành công.' };
 };
 
@@ -210,10 +169,11 @@ export const getMe = async (userId) => {
     });
 
     if (!user) {
-        throw { status: 404, message: 'Người dùng không tồn tại hoặc đã bị khóa.' };
+        throw errorForStatus(404, 'Người dùng không tồn tại hoặc đã bị khóa.');
     }
 
-    const { passwordHash: _, ...userWithoutPassword } = user;
+    const userWithoutPassword = { ...user };
+    delete userWithoutPassword.passwordHash;
     return {
         ...userWithoutPassword,
         roles: user.roles.map(ur => ur.role.name)
