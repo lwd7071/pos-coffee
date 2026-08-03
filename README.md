@@ -1,5 +1,10 @@
 # POS & Store Management
 
+## 🚀 Live Demo
+
+- Frontend: https://pos-coffee-six.vercel.app
+- Backend API: https://pos-coffee-uznl.onrender.com
+
 Monorepo gồm REST API Node.js/Express/Prisma và ứng dụng React/Vite cho ba nhóm người dùng: `ADMIN`, `STAFF` và `USER`.
 
 ## Tính năng

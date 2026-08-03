@@ -6,7 +6,7 @@ export const getRefreshCookieName = () =>
 export const refreshCookieOptions = () => ({
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
     path: '/api/v1/auth',
     maxAge: parseDurationSeconds(
         process.env.REFRESH_SESSION_TTL || process.env.JWT_REFRESH_EXPIRES_IN,
