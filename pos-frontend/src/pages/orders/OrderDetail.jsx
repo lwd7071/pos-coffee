@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/ca
 import { Button } from '../../components/ui/button.jsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table.jsx';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { ArrowLeft, Clock, User, Coffee, Receipt, Printer, AlertTriangle } from 'lucide-react';
 
 export default function OrderDetail() {
@@ -60,7 +61,7 @@ export default function OrderDetail() {
       setConfirmOpen(false);
     } catch (err) {
       console.error(err);
-      toast.error(err.response?.data?.message || 'Lỗi cập nhật trạng thái đơn hàng.');
+      toast.error(formatApiError(err, 'Lỗi cập nhật trạng thái đơn hàng.'));
     }
   };
 
@@ -173,13 +174,13 @@ export default function OrderDetail() {
                         )}
                       </TableCell>
                       <TableCell className="text-center text-coffee-light">
-                        {formatCurrency(item.price)}
+                        {formatCurrency(item.unitPrice)}
                       </TableCell>
                       <TableCell className="text-center text-coffee font-semibold">
                         {item.quantity}
                       </TableCell>
                       <TableCell className="text-right text-terracotta font-bold">
-                        {formatCurrency(item.price * item.quantity)}
+                        {formatCurrency(item.unitPrice * item.quantity)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -346,7 +347,7 @@ export default function OrderDetail() {
             staffName: order.staff?.name,
             items: order.orderItems?.map(item => ({
               name: item.product?.name,
-              price: item.price,
+              price: item.unitPrice,
               quantity: item.quantity,
               notes: item.notes
             })),

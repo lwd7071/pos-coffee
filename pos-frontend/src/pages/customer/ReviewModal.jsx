@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Frown, Loader2, Meh, MessageSquareHeart, Smile } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { useCreateReview } from '../../hooks/useReviews.js';
 import { Button } from '../../components/ui/button.jsx';
 import {
@@ -72,7 +73,7 @@ export default function ReviewModal({ open, onOpenChange, order }) {
         toast.error('Đơn hàng này đã được đánh giá trước đó');
         return;
       }
-      const message = error.response?.data?.message || 'Không thể gửi đánh giá. Vui lòng thử lại.';
+      const message = formatApiError(error, 'Không thể gửi đánh giá. Vui lòng thử lại.');
       setErrorMessage(message);
       toast.error(message);
     }

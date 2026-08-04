@@ -9,6 +9,7 @@ import { Label } from '../../components/ui/label.jsx';
 
 import { useCreateIngredient, useUpdateIngredient } from '../../hooks/useIngredients.js';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 
 
 const ingredientSchema = z.object({
@@ -67,7 +68,7 @@ export function IngredientFormModal({ isOpen, onClose, ingredient = null }) {
       }
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Lỗi khi lưu nguyên liệu.');
+      toast.error(formatApiError(err, 'Lỗi khi lưu nguyên liệu.'));
     }
   };
 

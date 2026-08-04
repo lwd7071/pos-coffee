@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { Plus, Pencil, Trash2, Folder, Package } from 'lucide-react';
 import { useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory } from '../../hooks/useCategories.js';
 import { useProducts } from '../../hooks/useProducts.js';
@@ -85,7 +86,7 @@ export default function CategoryList() {
       }
       setIsModalOpen(false);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Có lỗi xảy ra khi lưu danh mục.';
+      const errMsg = formatApiError(error, 'Có lỗi xảy ra khi lưu danh mục.');
       toast.error(errMsg);
     }
   };
@@ -97,7 +98,7 @@ export default function CategoryList() {
       toast.success('Xóa danh mục thành công.');
       setDeletingCategory(null);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Không thể xóa danh mục này.';
+      const errMsg = formatApiError(error, 'Không thể xóa danh mục này.');
       toast.error(errMsg);
       setDeletingCategory(null);
     }

@@ -11,6 +11,7 @@ import { Input } from '../../components/ui/input.jsx';
 import { Label } from '../../components/ui/label.jsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table.jsx';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { ArrowLeft, Edit2, Calendar } from 'lucide-react';
 
 const schema = z.object({
@@ -63,7 +64,7 @@ export default function StockAdjustment() {
         });
       },
       onError: (err) => {
-        toast.error(err.message || 'Lỗi điều chỉnh tồn kho, vui lòng kiểm tra lại.');
+        toast.error(formatApiError(err, 'Lỗi điều chỉnh tồn kho, vui lòng kiểm tra lại.'));
       }
     });
   };

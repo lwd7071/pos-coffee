@@ -7,6 +7,7 @@ import { useSocketStore } from '../../stores/socketStore.js';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/card.jsx';
 import { Coffee, UserCheck, CalendarCheck, ShoppingBag } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
 import { Button } from '../../components/ui/button.jsx';
 
@@ -57,7 +58,7 @@ export default function TableGrid() {
       toast.success(successMsg || `Cập nhật trạng thái bàn ${table.tableName} thành công`);
       queryClient.invalidateQueries({ queryKey: ['tables'] });
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Có lỗi khi chuyển trạng thái bàn');
+      toast.error(formatApiError(err, 'Có lỗi khi chuyển trạng thái bàn'));
     }
   };
 
@@ -70,7 +71,7 @@ export default function TableGrid() {
       queryClient.invalidateQueries({ queryKey: ['tables'] });
       setSelectedTableForRelease(null);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Lỗi khi thực hiện trả bàn');
+      toast.error(formatApiError(err, 'Lỗi khi thực hiện trả bàn'));
     } finally {
       setIsReleasing(false);
     }

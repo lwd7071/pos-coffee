@@ -39,6 +39,7 @@ const Toaster = ({
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          title: "whitespace-pre-line break-words",
         },
       }}
       {...props} />

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { Plus, Pencil, Trash2, Package, Search, Filter } from 'lucide-react';
 import { useProducts, useDeleteProduct } from '../../hooks/useProducts.js';
 import { useCategories } from '../../hooks/useCategories.js';
@@ -34,7 +35,7 @@ export default function ProductList() {
       toast.success('Xóa sản phẩm thành công (chuyển sang Ngừng kinh doanh).');
       setDeletingProduct(null);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Có lỗi xảy ra khi xóa sản phẩm.';
+      const errMsg = formatApiError(error, 'Có lỗi xảy ra khi xóa sản phẩm.');
       toast.error(errMsg);
       setDeletingProduct(null);
     }

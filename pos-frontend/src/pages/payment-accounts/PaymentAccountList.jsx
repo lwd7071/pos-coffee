@@ -3,6 +3,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { Plus, Pencil, Trash2, CreditCard, Upload, QrCode, CheckCircle2, XCircle } from 'lucide-react';
 import { usePaymentAccounts, useCreatePaymentAccount, useUpdatePaymentAccount, useDeletePaymentAccount } from '../../hooks/usePaymentAccounts.js';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
@@ -156,7 +157,7 @@ export default function PaymentAccountList() {
       }
       setIsModalOpen(false);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Có lỗi xảy ra khi lưu tài khoản.';
+      const errMsg = formatApiError(error, 'Có lỗi xảy ra khi lưu tài khoản.');
       toast.error(errMsg);
     }
   };
@@ -168,7 +169,7 @@ export default function PaymentAccountList() {
       toast.success('Xóa tài khoản nhận tiền thành công.');
       setDeletingAccount(null);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Không thể xóa tài khoản này.';
+      const errMsg = formatApiError(error, 'Không thể xóa tài khoản này.');
       toast.error(errMsg);
       setDeletingAccount(null);
     }

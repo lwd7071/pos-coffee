@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Coffee, Mail, Lock, User, Phone } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { authApi } from '../../api/authApi.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { Button } from '../../components/ui/button.jsx';
@@ -42,7 +43,7 @@ export default function CustomerRegister() {
         toast.error(res.message || 'Đăng ký thất bại.');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Không thể đăng ký tài khoản. Vui lòng kiểm tra lại.');
+      toast.error(formatApiError(err, 'Không thể đăng ký tài khoản. Vui lòng kiểm tra lại.'));
     } finally {
       setIsLoading(false);
     }

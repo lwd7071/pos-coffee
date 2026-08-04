@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trash2, Plus, Minus, ArrowLeft, ShoppingBag, Tag, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { useCustomerCartStore } from '../../stores/customerCartStore.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { couponApi } from '../../api/couponApi.js';
@@ -54,7 +55,7 @@ export default function CartPage() {
         toast.error(res.message || 'Mã giảm giá không hợp lệ.');
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Lỗi khi kiểm tra mã giảm giá.');
+      toast.error(formatApiError(error, 'Lỗi khi kiểm tra mã giảm giá.'));
     } finally {
       setIsValidatingCoupon(false);
     }

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MapPin, Truck, Store, CreditCard, Banknote, QrCode, Plus, Check, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { useCustomerCartStore } from '../../stores/customerCartStore.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { addressApi } from '../../api/addressApi.js';
@@ -100,7 +101,7 @@ export default function CheckoutPage() {
       toast.success('Thêm địa chỉ giao hàng thành công!');
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Không thể tạo địa chỉ mới.');
+      toast.error(formatApiError(err, 'Không thể tạo địa chỉ mới.'));
     },
   });
 
@@ -114,7 +115,7 @@ export default function CheckoutPage() {
       navigate(`/order-success/${createdOrder.id}`);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Đặt hàng không thành công. Vui lòng thử lại.');
+      toast.error(formatApiError(err, 'Đặt hàng không thành công. Vui lòng thử lại.'));
     },
   });
 

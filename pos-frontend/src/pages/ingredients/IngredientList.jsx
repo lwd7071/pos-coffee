@@ -9,6 +9,7 @@ import { AlertTriangle, Plus, PenTool, Edit, Trash2 } from 'lucide-react';
 import { IngredientFormModal } from './IngredientFormModal.jsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 
 
 
@@ -39,7 +40,7 @@ export default function IngredientList() {
       toast.success(`Xóa nguyên liệu "${deleteTarget.name}" thành công.`);
       setDeleteTarget(null);
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Không thể xóa nguyên liệu.');
+      toast.error(formatApiError(err, 'Không thể xóa nguyên liệu.'));
     }
   };
 

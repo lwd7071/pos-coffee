@@ -3,6 +3,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import dayjs from 'dayjs';
 import { Plus, Pencil, Trash2, Ticket } from 'lucide-react';
 import { useCoupons, useCreateCoupon, useUpdateCoupon, useDeleteCoupon } from '../../hooks/useCoupons.js';
@@ -121,7 +122,7 @@ export default function CouponList() {
       }
       setIsModalOpen(false);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Có lỗi xảy ra khi lưu mã giảm giá.';
+      const errMsg = formatApiError(error, 'Có lỗi xảy ra khi lưu mã giảm giá.');
       toast.error(errMsg);
     }
   };
@@ -133,7 +134,7 @@ export default function CouponList() {
       toast.success('Xóa mã giảm giá thành công.');
       setDeletingCoupon(null);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Không thể xóa mã giảm giá này.';
+      const errMsg = formatApiError(error, 'Không thể xóa mã giảm giá này.');
       toast.error(errMsg);
       setDeletingCoupon(null);
     }

@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { ArrowLeft, Save, Upload, Image as ImageIcon, Package, Plus, Trash2, Calculator } from 'lucide-react';
 import { useProduct, useProductRecipe, useCreateProduct, useUpdateProduct } from '../../hooks/useProducts.js';
 import { useCategories } from '../../hooks/useCategories.js';
@@ -199,7 +200,7 @@ export default function ProductForm() {
 
       navigate('/products');
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Có lỗi xảy ra khi lưu sản phẩm.';
+      const errMsg = formatApiError(error, 'Có lỗi xảy ra khi lưu sản phẩm.');
       toast.error(errMsg);
     }
   };

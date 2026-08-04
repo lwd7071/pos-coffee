@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { Plus, Pencil, Trash2, Grid, Filter, Search } from 'lucide-react';
 import { useTables, useCreateTable, useUpdateTable, useDeleteTable } from '../../hooks/useTables.js';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
@@ -94,7 +95,7 @@ export default function TableList() {
       }
       setIsModalOpen(false);
     } catch (err) {
-      const errMsg = err.response?.data?.message || err.message || 'Có lỗi xảy ra khi lưu thông tin bàn.';
+      const errMsg = formatApiError(err, 'Có lỗi xảy ra khi lưu thông tin bàn.');
       toast.error(errMsg);
     }
   };
@@ -106,7 +107,7 @@ export default function TableList() {
       toast.success(`Xóa bàn ăn "${deletingTable.tableName}" thành công.`);
       setDeletingTable(null);
     } catch (err) {
-      const errMsg = err.response?.data?.message || err.message || 'Không thể xóa bàn ăn này.';
+      const errMsg = formatApiError(err, 'Không thể xóa bàn ăn này.');
       toast.error(errMsg);
       setDeletingTable(null);
     }

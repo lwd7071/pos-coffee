@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MapPin, Plus, Trash2, Edit3, Star } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { addressApi } from '../../api/addressApi.js';
 import { Button } from '../../components/ui/button.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog.jsx';
@@ -44,7 +45,7 @@ export default function MyAddressesPage() {
       setIsModalOpen(false);
       toast.success('Thêm địa chỉ giao hàng thành công!');
     },
-    onError: (err) => toast.error(err.response?.data?.message || 'Lỗi khi tạo địa chỉ.'),
+    onError: (err) => toast.error(formatApiError(err, 'Lỗi khi tạo địa chỉ.')),
   });
 
   const updateAddressMutation = useMutation({
@@ -54,7 +55,7 @@ export default function MyAddressesPage() {
       setIsModalOpen(false);
       toast.success('Cập nhật địa chỉ thành công!');
     },
-    onError: (err) => toast.error(err.response?.data?.message || 'Lỗi khi cập nhật địa chỉ.'),
+    onError: (err) => toast.error(formatApiError(err, 'Lỗi khi cập nhật địa chỉ.')),
   });
 
   const setDefaultMutation = useMutation({
@@ -63,7 +64,7 @@ export default function MyAddressesPage() {
       queryClient.invalidateQueries({ queryKey: ['user-addresses'] });
       toast.success('Đã đặt làm địa chỉ mặc định!');
     },
-    onError: (err) => toast.error(err.response?.data?.message || 'Lỗi khi đổi địa chỉ mặc định.'),
+    onError: (err) => toast.error(formatApiError(err, 'Lỗi khi đổi địa chỉ mặc định.')),
   });
 
   const deleteAddressMutation = useMutation({
@@ -72,7 +73,7 @@ export default function MyAddressesPage() {
       queryClient.invalidateQueries({ queryKey: ['user-addresses'] });
       toast.success('Xóa địa chỉ thành công!');
     },
-    onError: (err) => toast.error(err.response?.data?.message || 'Không thể xóa địa chỉ.'),
+    onError: (err) => toast.error(formatApiError(err, 'Không thể xóa địa chỉ.')),
   });
 
   const handleOpenAddModal = () => {

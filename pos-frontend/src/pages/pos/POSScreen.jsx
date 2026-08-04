@@ -9,6 +9,7 @@ import { Card, CardContent } from '../../components/ui/card.jsx';
 import { Input } from '../../components/ui/input.jsx';
 import { Plus, Minus, Trash2, ShoppingCart, ArrowLeft, Loader2, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import PaymentModal from '../../components/common/PaymentModal.jsx';
 import { resolvePosOrderContext } from '../../domain/posOrderContext.js';
 
@@ -95,7 +96,7 @@ export default function POSScreen() {
       toast.success(`Áp dụng mã ${coupon.code} thành công! Giảm ${discountAmount.toLocaleString('vi-VN')}đ`);
     } catch (error) {
       console.error(error);
-      const msg = error.response?.data?.message || 'Mã giảm giá không hợp lệ.';
+      const msg = formatApiError(error, 'Mã giảm giá không hợp lệ.');
       toast.error(msg);
       // Reset coupon in store
       applyCoupon({ code: null, discountAmount: 0 });

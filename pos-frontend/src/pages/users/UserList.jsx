@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { Plus, Pencil, Lock, Users, Search, Shield } from 'lucide-react';
 import { useUsers, useRoles, useCreateUser, useUpdateUser, useAssignRoles, useDeleteUser } from '../../hooks/useUsers.js';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
@@ -153,7 +154,7 @@ export default function UserList() {
 
       setIsModalOpen(false);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Có lỗi xảy ra khi lưu thông tin nhân viên.';
+      const errMsg = formatApiError(error, 'Có lỗi xảy ra khi lưu thông tin nhân viên.');
       toast.error(errMsg);
     }
   };
@@ -165,7 +166,7 @@ export default function UserList() {
       toast.success(`Đã khóa tài khoản nhân viên "${lockingUser.name}".`);
       setLockingUser(null);
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Không thể khóa tài khoản này.';
+      const errMsg = formatApiError(error, 'Không thể khóa tài khoản này.');
       toast.error(errMsg);
       setLockingUser(null);
     }

@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { authApi } from '../../api/authApi.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { Button } from '../../components/ui/button.jsx';
@@ -64,7 +65,7 @@ export default function Login() {
       }
     } catch (error) {
       console.error(error);
-      const msg = error.response?.data?.message || 'Email hoặc mật khẩu không chính xác.';
+      const msg = formatApiError(error, 'Email hoặc mật khẩu không chính xác.');
       toast.error(msg);
     } finally {
       setLoading(false);

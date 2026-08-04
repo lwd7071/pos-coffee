@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Coffee, Mail, Lock } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { authApi } from '../../api/authApi.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { Button } from '../../components/ui/button.jsx';
@@ -36,7 +37,7 @@ export default function CustomerLogin() {
         toast.error(res.message || 'Đăng nhập thất bại.');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Email hoặc mật khẩu không chính xác.');
+      toast.error(formatApiError(err, 'Email hoặc mật khẩu không chính xác.'));
     } finally {
       setIsLoading(false);
     }

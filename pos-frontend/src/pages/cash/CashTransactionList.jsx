@@ -14,6 +14,7 @@ import { Input } from '../../components/ui/input.jsx';
 import { Label } from '../../components/ui/label.jsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table.jsx';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { ArrowDownLeft, ArrowUpRight, Coins, Plus, Calendar } from 'lucide-react';
 import { Badge } from '../../components/ui/badge.jsx';
 import { getPaymentMethodMeta } from '../../domain/paymentMethods.js';
@@ -74,7 +75,7 @@ export default function CashTransactionList() {
         });
       },
       onError: (err) => {
-        toast.error(err.message || 'Lỗi tạo giao dịch, vui lòng thử lại.');
+        toast.error(formatApiError(err, 'Lỗi tạo giao dịch, vui lòng thử lại.'));
       }
     });
   };

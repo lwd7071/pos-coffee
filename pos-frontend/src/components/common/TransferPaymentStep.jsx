@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import { Copy, Check, QrCode, AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useUpdateOrderStatus } from '../../hooks/useOrders.js';
 import { Button } from '../ui/button.jsx';
@@ -32,7 +33,7 @@ export default function TransferPaymentStep({ account, amount, orderId, orderCod
       toast.success('Xác nhận thanh toán chuyển khoản thành công!');
       if (onSuccess) onSuccess();
     } catch (error) {
-      const errMsg = error.response?.data?.message || 'Có lỗi xảy ra khi xác nhận thanh toán.';
+      const errMsg = formatApiError(error, 'Có lỗi xảy ra khi xác nhận thanh toán.');
       toast.error(errMsg);
     }
   };

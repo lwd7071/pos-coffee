@@ -13,6 +13,7 @@ import {
 import { Button } from '../ui/button.jsx';
 import { DollarSign, Building2, Loader2, Printer, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatApiError } from '../../lib/utils.js';
 import TransferPaymentStep from './TransferPaymentStep.jsx';
 import PrintReceipt from './PrintReceipt.jsx';
 import { useActivePaymentAccounts } from '../../hooks/usePaymentAccounts.js';
@@ -77,7 +78,7 @@ export default function PaymentModal({
       toast.success('Đơn hàng đã được tạo thành công (Tiền mặt)!');
     } catch (error) {
       console.error(error);
-      const msg = error.response?.data?.message || 'Có lỗi xảy ra khi tạo đơn hàng.';
+      const msg = formatApiError(error, 'Có lỗi xảy ra khi tạo đơn hàng.');
       toast.error(msg);
       setStep('error');
     } finally {
@@ -112,7 +113,7 @@ export default function PaymentModal({
       setStep('transfer');
     } catch (error) {
       console.error(error);
-      const msg = error.response?.data?.message || `Có lỗi xảy ra khi tạo đơn hàng (${method}).`;
+      const msg = formatApiError(error, `Có lỗi xảy ra khi tạo đơn hàng (${method}).`);
       toast.error(msg);
       setStep('error');
     } finally {
